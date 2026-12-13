@@ -13,6 +13,7 @@ import { useLeaderboard } from "./composables/useLeaderboard";
 import { useGameSocket } from "./composables/useGameSocket";
 import { useCpuGame } from "./composables/useCpuGame";
 import { useMatchmaking } from "./composables/useMatchmaking";
+import { useSound } from "./composables/useSound";
 import type { CpuDifficulty } from "../shared/cpuPlayer";
 
 const { user, fetchStats } = useUser();
@@ -23,6 +24,7 @@ const {
   fetchLeaderboard,
 } = useLeaderboard();
 const matchmaking = useMatchmaking();
+const { playBgm, stopBgm } = useSound();
 
 const currentPage = ref<"home" | "random" | "private" | "cpu">("home");
 const currentRoomId = ref<string>("");
@@ -102,19 +104,24 @@ watch(matchmaking.matchedRoomId, (roomId) => {
   }
 });
 
-// ゲーム開始時はプライベート待機タイマーを停止
-watch(isPlaying, (playing) => {
+// ゲーム開始時はプライベート待機タイマーを停止し、BGM をホーム用／対戦用で自動切替
+watch([currentPage, isPlaying], ([page, playing]) => {
   if (playing) {
     stopPrivateTimer();
+    playBgm("battle");
+  } else if (page === "home") {
+    playBgm("home");
   }
 });
 
 onMounted(() => {
   fetchStats();
+  playBgm("home");
 });
 
 onUnmounted(() => {
   stopPrivateTimer();
+  stopBgm();
   matchmaking.cancelMatch();
   activeSocket.value?.disconnect();
 });

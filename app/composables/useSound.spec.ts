@@ -169,4 +169,74 @@ describe("useSound composable", () => {
       playExplosion();
     }).not.toThrow();
   });
+
+  describe("BGM playback", () => {
+    class MockAudio {
+      static instances: MockAudio[] = [];
+      src: string;
+      loop = false;
+      volume = 1;
+      currentTime = 0;
+      paused = true;
+      play = vi.fn(() => {
+        this.paused = false;
+        return Promise.resolve();
+      });
+      pause = vi.fn(() => {
+        this.paused = true;
+      });
+      constructor(src: string) {
+        this.src = src;
+        MockAudio.instances.push(this);
+      }
+    }
+
+    beforeEach(() => {
+      MockAudio.instances = [];
+      vi.stubGlobal("Audio", MockAudio);
+    });
+
+    it("plays home BGM in loop and switches cleanly to battle BGM", () => {
+      const { playBgm, currentBgm } = useSound();
+
+      playBgm("home");
+      expect(currentBgm.value).toBe("home");
+      expect(MockAudio.instances).toHaveLength(1);
+      expect(MockAudio.instances[0].src).toBe("/audio/Ten_Seconds_Left.mp3");
+      expect(MockAudio.instances[0].loop).toBe(true);
+      expect(MockAudio.instances[0].play).toHaveBeenCalledTimes(1);
+
+      // Switch to battle track -> pauses previous and starts new track
+      playBgm("battle");
+      expect(currentBgm.value).toBe("battle");
+      expect(MockAudio.instances[0].pause).toHaveBeenCalledTimes(1);
+      expect(MockAudio.instances).toHaveLength(2);
+      expect(MockAudio.instances[1].src).toBe("/audio/Terminal_Hardline.mp3");
+      expect(MockAudio.instances[1].play).toHaveBeenCalledTimes(1);
+    });
+
+    it("pauses BGM when muted and resumes when unmuted", () => {
+      const { playBgm, toggleMute } = useSound();
+      playBgm("home");
+      const audio = MockAudio.instances[0];
+      expect(audio.paused).toBe(false);
+
+      toggleMute();
+      expect(audio.pause).toHaveBeenCalledTimes(1);
+      expect(audio.paused).toBe(true);
+
+      toggleMute();
+      expect(audio.play).toHaveBeenCalledTimes(2);
+      expect(audio.paused).toBe(false);
+    });
+
+    it("stops BGM and clears currentBgm on stopBgm", () => {
+      const { playBgm, stopBgm, currentBgm } = useSound();
+      playBgm("battle");
+      stopBgm();
+
+      expect(MockAudio.instances[0].pause).toHaveBeenCalledTimes(1);
+      expect(currentBgm.value).toBeNull();
+    });
+  });
 });

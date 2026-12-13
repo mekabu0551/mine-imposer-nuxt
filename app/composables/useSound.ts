@@ -1,10 +1,48 @@
 import { ref } from "vue";
 
+export type BgmTrack = "home" | "battle";
+
+export const BGM_TRACK_URLS: Record<BgmTrack, string> = {
+  home: "/audio/Ten_Seconds_Left.mp3",
+  battle: "/audio/Terminal_Hardline.mp3",
+};
+
 const STORAGE_KEY = "mine-imposer:muted";
+const BGM_VOLUME = 0.35;
 
 let sharedAudioContext: AudioContext | null = null;
 const isMuted = ref<boolean>(false);
+const currentBgm = ref<BgmTrack | null>(null);
 let isInitialized = false;
+
+let activeBgmAudio: HTMLAudioElement | null = null;
+let activeBgmTrack: BgmTrack | null = null;
+let pendingUnlockCleanup: (() => void) | null = null;
+
+function clearUnlockListeners() {
+  if (pendingUnlockCleanup) {
+    pendingUnlockCleanup();
+    pendingUnlockCleanup = null;
+  }
+}
+
+function registerAutoplayUnlock() {
+  if (typeof window === "undefined" || pendingUnlockCleanup) return;
+
+  const retryPlay = () => {
+    clearUnlockListeners();
+    if (!isMuted.value && currentBgm.value && activeBgmAudio && activeBgmAudio.paused) {
+      activeBgmAudio.play().catch(() => {});
+    }
+  };
+
+  window.addEventListener("pointerdown", retryPlay, { once: true });
+  window.addEventListener("keydown", retryPlay, { once: true });
+  pendingUnlockCleanup = () => {
+    window.removeEventListener("pointerdown", retryPlay);
+    window.removeEventListener("keydown", retryPlay);
+  };
+}
 
 function initMuteState() {
   if (isInitialized) return;
@@ -78,6 +116,17 @@ function playTone(
 }
 
 export function resetSoundStateForTest() {
+  clearUnlockListeners();
+  if (activeBgmAudio) {
+    try {
+      activeBgmAudio.pause();
+    } catch {
+      // ignore
+    }
+  }
+  activeBgmAudio = null;
+  activeBgmTrack = null;
+  currentBgm.value = null;
   sharedAudioContext = null;
   isMuted.value = false;
   isInitialized = false;
@@ -85,6 +134,72 @@ export function resetSoundStateForTest() {
 
 export function useSound() {
   initMuteState();
+
+  const startActiveBgm = () => {
+    if (isMuted.value || !activeBgmAudio) return;
+    try {
+      const playPromise = activeBgmAudio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {
+          // ブラウザの Autoplay 制限に引っかかった場合、最初のユーザー操作で自動再開
+          registerAutoplayUnlock();
+        });
+      }
+    } catch {
+      registerAutoplayUnlock();
+    }
+  };
+
+  const playBgm = (track: BgmTrack) => {
+    currentBgm.value = track;
+
+    if (typeof globalThis === "undefined" || typeof (globalThis as any).Audio === "undefined") {
+      return;
+    }
+
+    if (activeBgmTrack === track && activeBgmAudio) {
+      if (!isMuted.value && activeBgmAudio.paused) {
+        startActiveBgm();
+      }
+      return;
+    }
+
+    if (activeBgmAudio) {
+      try {
+        activeBgmAudio.pause();
+        activeBgmAudio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    }
+
+    const AudioCtor = (globalThis as any).Audio;
+    const audio: HTMLAudioElement = new AudioCtor(BGM_TRACK_URLS[track]);
+    audio.loop = true;
+    audio.volume = BGM_VOLUME;
+
+    activeBgmAudio = audio;
+    activeBgmTrack = track;
+
+    if (!isMuted.value) {
+      startActiveBgm();
+    }
+  };
+
+  const stopBgm = () => {
+    clearUnlockListeners();
+    if (activeBgmAudio) {
+      try {
+        activeBgmAudio.pause();
+        activeBgmAudio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    }
+    activeBgmAudio = null;
+    activeBgmTrack = null;
+    currentBgm.value = null;
+  };
 
   const toggleMute = () => {
     isMuted.value = !isMuted.value;
@@ -94,6 +209,19 @@ export function useSound() {
       } catch {
         // ignore storage errors
       }
+    }
+
+    if (isMuted.value) {
+      clearUnlockListeners();
+      if (activeBgmAudio && !activeBgmAudio.paused) {
+        try {
+          activeBgmAudio.pause();
+        } catch {
+          // ignore
+        }
+      }
+    } else if (currentBgm.value) {
+      playBgm(currentBgm.value);
     }
   };
 
@@ -163,7 +291,10 @@ export function useSound() {
 
   return {
     isMuted,
+    currentBgm,
     toggleMute,
+    playBgm,
+    stopBgm,
     playTick,
     playAlert,
     playExplosion,

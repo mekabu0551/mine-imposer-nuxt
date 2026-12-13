@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, nextTick } from "vue";
 import { useUser } from "../composables/useUser";
+import { useSound } from "../composables/useSound";
 import {
   User as UserIcon,
   Edit3 as Edit3Icon,
@@ -10,6 +11,8 @@ import {
   ShieldAlert as ShieldAlertIcon,
   Lock as LockIcon,
   Cpu as CpuIcon,
+  Volume2 as Volume2Icon,
+  VolumeX as VolumeXIcon,
 } from "@lucide/vue";
 
 defineEmits<{
@@ -19,6 +22,7 @@ defineEmits<{
 }>();
 
 const { user, updateUsername } = useUser();
+const { isMuted, toggleMute } = useSound();
 
 const isEditing = ref(false);
 const editName = ref("");
@@ -76,6 +80,21 @@ const cancelEdit = () => {
               </h2>
             </div>
             <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="px-2.5 py-1 bg-[#0D1117] hover:bg-[#30363D] border border-[#30363D] hover:border-[#58A6FF] rounded text-xs font-mono-crt transition flex items-center gap-1"
+                :class="isMuted ? 'text-gray-500' : 'text-[#58A6FF]'"
+                :aria-pressed="isMuted"
+                data-testid="home-sound-toggle-btn"
+                title="Toggle BGM & Sound Effects"
+                @click="toggleMute"
+              >
+                <VolumeXIcon v-if="isMuted" class="w-3.5 h-3.5" />
+                <Volume2Icon v-else class="w-3.5 h-3.5" />
+                <span>
+                  {{ isMuted ? "OFF" : "ON" }}
+                </span>
+              </button>
               <button
                 type="button"
                 class="px-2.5 py-1 bg-[#0D1117] hover:bg-[#30363D] border border-[#30363D] hover:border-[#F1C40F] rounded text-xs font-mono-crt text-gray-300 hover:text-[#F1C40F] transition flex items-center gap-1.5"
