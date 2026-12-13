@@ -3,18 +3,12 @@
   "source": {
     "name": "mine-imposer-nuxt",
     "compatibility_date": "2026-02-24",
-    "compatibility_flags": [
-      "nodejs_compat",
-      "nodejs_als"
-    ]
+    "compatibility_flags": ["nodejs_compat", "nodejs_als"]
   },
   "resolved": {
     "name": "mine-imposer-nuxt",
     "compatibility_date": "2026-02-24",
-    "compatibility_flags": [
-      "nodejs_compat",
-      "nodejs_als"
-    ],
+    "compatibility_flags": ["nodejs_compat", "nodejs_als"],
     "d1_databases": [
       {
         "binding": "DB",
