@@ -186,7 +186,7 @@ export class Game {
 
     return {
       board: publicBoard,
-      players: this.players,
+      players: this.players.map((p) => ({ ...p })) as [Player, Player],
       currentTurnPlayerId: this.currentTurnPlayerId,
       winnerId: this.winnerId,
       status: this.status,

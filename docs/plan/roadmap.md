@@ -88,12 +88,12 @@
 ## Phase 5: 例外系・チート対策・最終調整
 **目的**: 実運用に耐えうる堅牢性と公平性を担保する。
 
-1.  **再接続・復帰ロジック**
+1.  **再接続・復帰ロジック [DONE]**
     * 内容: 通信切断時の自動再接続と、Durable Objects からの最新状態の再取得。
     * コミット: `feat(ui): handle websocket reconnection and state recovery`
-2.  **データ隠蔽 (Anti-Cheat)**
+2.  **データ隠蔽 (Anti-Cheat) [DONE]**
     * 内容: サーバーからクライアントへ送るデータから、未開封マスの `isBomb` 情報を削除。
     * コミット: `security: prevent client-side data mining of bomb positions`
-3.  **統合テスト (E2E)**
+3.  **統合テスト (E2E) [DONE]**
     * 内容: Playwright による、マッチングから決着までのフルシナリオテスト。
     * コミット: `test(e2e): full match flow validation using playwright`
