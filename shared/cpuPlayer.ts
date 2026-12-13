@@ -9,6 +9,8 @@ export interface CpuProfile {
   description: string;
   minDelayMs: number;
   maxDelayMs: number;
+  /** 論理推論を適用する確率 (0..1)。残りは勘で開封するため人間らしいミスが起きる */
+  deduceRate: number;
 }
 
 export const CPU_PROFILES: Record<CpuDifficulty, CpuProfile> = {
@@ -16,25 +18,28 @@ export const CPU_PROFILES: Record<CpuDifficulty, CpuProfile> = {
     difficulty: "easy",
     name: "CPU [RECRUIT]",
     label: "EASY",
-    description: "ランダム主体で探索する入門AI（思考 2.0〜3.5秒）",
-    minDelayMs: 2000,
-    maxDelayMs: 3500,
+    description: "ゆっくりランダムに探索する入門AI（思考 2.8〜4.5秒）",
+    minDelayMs: 2800,
+    maxDelayMs: 4500,
+    deduceRate: 0,
   },
   normal: {
     difficulty: "normal",
     name: "CPU [TACTICIAN]",
     label: "NORMAL",
-    description: "論理推論で確定地雷を回避する標準AI（思考 1.2〜2.5秒）",
-    minDelayMs: 1200,
-    maxDelayMs: 2500,
+    description: "適度に推論しつつ時々ミスもする標準AI（思考 2.2〜3.8秒）",
+    minDelayMs: 2200,
+    maxDelayMs: 3800,
+    deduceRate: 0.65,
   },
   hard: {
     difficulty: "hard",
     name: "CPU [EXPERT]",
     label: "HARD",
-    description: "論理推論＋確率推定で最短攻略する上級AI（思考 0.8〜1.6秒）",
-    minDelayMs: 800,
-    maxDelayMs: 1600,
+    description: "高精度な推論＋確率推定で攻める上級AI（思考 1.6〜2.8秒）",
+    minDelayMs: 1600,
+    maxDelayMs: 2800,
+    deduceRate: 0.9,
   },
 };
 
@@ -158,7 +163,8 @@ export function chooseCpuMove(
 
   if (unopened.length === 0) return null;
 
-  if (difficulty === "easy") {
+  const { deduceRate } = CPU_PROFILES[difficulty];
+  if (difficulty === "easy" || rng() >= deduceRate) {
     return pickRandom(unopened, rng);
   }
 

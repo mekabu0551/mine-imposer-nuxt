@@ -16,22 +16,28 @@ test.describe("CPU Match (VS AI) E2E", () => {
 
     await expect(page.getByTestId("game-board-root")).toBeVisible();
     await expect(page.getByText("CPU [EXPERT]")).toBeVisible();
-    await expect(page.getByText("YOUR TURN")).toBeVisible();
+    await expect(page.getByTestId("turn-banner")).toContainText("YOUR TURN");
 
     // 右クリックでフラッグを設置
     const flagCell = page.getByTestId("cell-0-0");
     await flagCell.click({ button: "right" });
     await expect(flagCell).toContainText("🚩");
 
-    // セル (7, 7) をクリックして開封
-    const targetCell = page.getByTestId("cell-7-7");
-    await targetCell.click();
-    await expect(targetCell).toBeDisabled();
+    // 10秒のターン内で連続して複数マスを開封できることを確認（爆弾を踏んだ場合は即ターン交代）
+    const cell1 = page.getByTestId("cell-7-7");
+    await cell1.click();
+    await expect(cell1).toBeDisabled();
 
-    // CPU が自動で応手し、盤面の開封済み（disabled）セルが増えることを確認
+    const cell2 = page.getByTestId("cell-7-8");
+    if (!(await cell2.isDisabled())) {
+      await cell2.click();
+      await expect(cell2).toBeDisabled();
+    }
+
+    // 盤面の開封済み（disabled）セルが 2 つ以上になることを確認
     await expect
       .poll(async () => page.locator('[data-testid^="cell-"][disabled]').count(), {
-        timeout: 6000,
+        timeout: 12000,
       })
       .toBeGreaterThanOrEqual(2);
 

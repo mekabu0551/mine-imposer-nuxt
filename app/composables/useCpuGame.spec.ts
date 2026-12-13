@@ -23,27 +23,35 @@ describe("useCpuGame composable", () => {
     cpuGame.disconnect();
   });
 
-  it("triggers CPU move automatically after player opens a cell", () => {
+  it("allows opening multiple safe cells within 10s, then switches to CPU with no penalty on timeout", () => {
     const cpuGame = useCpuGame({ id: "u1", name: "Operator" }, "hard", () => 0);
     cpuGame.connect();
 
-    // Player opens (0, 0)
+    // Find at least one safe cell to open (if first happens to be bomb, turn switches immediately)
     cpuGame.openCell(0, 0);
     expect(cpuGame.gameState.value?.board[0][0].isOpen).toBe(true);
 
-    // If game is still playing, turn passed to CPU
-    if (cpuGame.gameState.value?.status === "playing") {
+    if (
+      cpuGame.gameState.value?.status === "playing" &&
+      cpuGame.gameState.value?.currentTurnPlayerId === "u1"
+    ) {
+      // Safe open: still player's turn and can open another cell
+      const livesBefore = cpuGame.gameState.value.players[0].lives;
+      // Advance 10s -> turn switches to CPU with NO life penalty because player opened a cell
+      vi.advanceTimersByTime(10000);
+      expect(cpuGame.gameState.value?.players[0].lives).toBe(livesBefore);
       expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("cpu-ai");
+    }
 
-      // Advance past HARD think delay (800ms)
-      vi.advanceTimersByTime(900);
-
-      // CPU should have acted and passed turn back to player (or finished game)
-      if (cpuGame.gameState.value?.status === "playing") {
-        expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("u1");
-      }
-      const openCount = cpuGame.gameState.value!.board.flat().filter((c) => c.isOpen).length;
-      expect(openCount).toBeGreaterThanOrEqual(2);
+    // Now it's CPU's turn: advance past HARD think delay (1600ms) -> CPU opens a cell
+    if (
+      cpuGame.gameState.value?.status === "playing" &&
+      cpuGame.gameState.value?.currentTurnPlayerId === "cpu-ai"
+    ) {
+      const openBeforeCpu = cpuGame.gameState.value.board.flat().filter((c) => c.isOpen).length;
+      vi.advanceTimersByTime(1700);
+      const openAfterCpu = cpuGame.gameState.value!.board.flat().filter((c) => c.isOpen).length;
+      expect(openAfterCpu).toBeGreaterThan(openBeforeCpu);
     }
 
     cpuGame.disconnect();

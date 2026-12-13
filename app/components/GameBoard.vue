@@ -29,16 +29,33 @@ const currentTime = ref(Date.now());
 const isExploding = ref(false);
 const p1ScorePop = ref(false);
 const p2ScorePop = ref(false);
+const showTurnBanner = ref(false);
+const turnBannerIsMine = ref(true);
+const turnBannerKey = ref(0);
 
 let timerInterval: ReturnType<typeof setInterval> | null = null;
 let explosionTimeout: ReturnType<typeof setTimeout> | null = null;
 let p1PopTimeout: ReturnType<typeof setTimeout> | null = null;
 let p2PopTimeout: ReturnType<typeof setTimeout> | null = null;
+let turnBannerTimeout: ReturnType<typeof setTimeout> | null = null;
+
+const triggerTurnBanner = (isMine: boolean) => {
+  turnBannerIsMine.value = isMine;
+  turnBannerKey.value += 1;
+  showTurnBanner.value = true;
+  if (turnBannerTimeout) clearTimeout(turnBannerTimeout);
+  turnBannerTimeout = setTimeout(() => {
+    showTurnBanner.value = false;
+  }, 1000);
+};
 
 onMounted(() => {
   timerInterval = setInterval(() => {
     currentTime.value = Date.now();
   }, 100);
+  if (gameState.status === "playing") {
+    triggerTurnBanner(gameState.currentTurnPlayerId === gameState.yourPlayerId);
+  }
 });
 
 onUnmounted(() => {
@@ -46,6 +63,7 @@ onUnmounted(() => {
   if (explosionTimeout) clearTimeout(explosionTimeout);
   if (p1PopTimeout) clearTimeout(p1PopTimeout);
   if (p2PopTimeout) clearTimeout(p2PopTimeout);
+  if (turnBannerTimeout) clearTimeout(turnBannerTimeout);
 });
 
 const remainingMs = computed(() => {
@@ -144,11 +162,24 @@ watch(
   () => gameState.status,
   (newStatus, oldStatus) => {
     if (oldStatus !== "finished" && newStatus === "finished") {
+      showTurnBanner.value = false;
+      if (turnBannerTimeout) clearTimeout(turnBannerTimeout);
       if (gameState.winnerId === gameState.yourPlayerId) {
         playVictory();
       } else if (gameState.winnerId) {
         playDefeat();
       }
+    }
+  },
+);
+
+// ターン切替時に1秒間の大きなカットインバナーを表示
+watch(
+  () => gameState.currentTurnPlayerId,
+  (newPlayerId, oldPlayerId) => {
+    if (gameState.status !== "playing") return;
+    if (oldPlayerId !== undefined && newPlayerId !== oldPlayerId) {
+      triggerTurnBanner(newPlayerId === gameState.yourPlayerId);
     }
   },
 );
@@ -257,6 +288,43 @@ const getNeighborColorClass = (count: number) => {
       class="fixed inset-0 z-50 pointer-events-none explosion-flash"
       data-testid="explosion-overlay"
     />
+
+    <!-- ターン切替カットインバナー (1秒表示) -->
+    <div
+      v-if="showTurnBanner && gameState.status === 'playing'"
+      :key="turnBannerKey"
+      class="fixed inset-0 z-40 flex items-center justify-center pointer-events-none px-4"
+      data-testid="turn-banner"
+    >
+      <div
+        class="turn-banner-anim w-full max-w-xl py-6 px-8 rounded-xl border-2 bg-[#0D1117]/90 backdrop-blur-md text-center shadow-2xl"
+        :class="turnBannerIsMine
+          ? 'border-[#3FB950] shadow-[#3FB950]/30'
+          : 'border-[#F1C40F] shadow-[#F1C40F]/30'"
+      >
+        <p
+          class="text-xs font-mono-crt tracking-[0.35em] uppercase mb-1"
+          :class="turnBannerIsMine ? 'text-[#3FB950]/80' : 'text-[#F1C40F]/80'"
+        >
+          {{ turnBannerIsMine ? "CONTROL ACQUIRED" : "INCOMING ACTION" }}
+        </p>
+        <p
+          class="text-4xl md:text-5xl font-black font-mono-crt tracking-widest uppercase"
+          :class="
+            turnBannerIsMine ? 'text-[#3FB950] crt-glow-green' : 'text-[#F1C40F] crt-glow-amber'
+          "
+        >
+          {{ turnBannerIsMine ? "YOUR TURN" : "OPPONENT TURN" }}
+        </p>
+        <p class="mt-2 text-xs font-mono-crt text-gray-300 tracking-wider">
+          {{
+            turnBannerIsMine
+              ? "SELECT TARGET CELL WITHIN 10 SECONDS"
+              : `${player2.name} IS ANALYZING SECTOR...`
+          }}
+        </p>
+      </div>
+    </div>
 
     <!-- 上部 HUD: プレイヤー情報・スコア・ライフ・ターン -->
     <header

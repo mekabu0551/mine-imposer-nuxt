@@ -203,13 +203,16 @@ export class MineImposerGame {
       );
       return;
     }
+    const prevTurnPlayerId = this.game.getState().currentTurnPlayerId;
     this.game.openCell(meta.playerId, row, col as number);
-    this.turnStartTime = Date.now();
+    const nextState = this.game.getState();
     this.broadcastState();
 
-    if (this.game.getState().status === "finished") {
+    if (nextState.status === "finished") {
       await this.checkGameFinish();
-    } else {
+    } else if (nextState.currentTurnPlayerId !== prevTurnPlayerId) {
+      // 爆弾被弾等でターンが切り替わった場合のみ 10 秒タイマーをリセット
+      this.turnStartTime = Date.now();
       this.startTurnTimer();
     }
   }

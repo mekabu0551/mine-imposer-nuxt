@@ -84,6 +84,7 @@ export function useCpuGame(
       }
 
       // 公正に CPU 視点の公開盤面のみを参照して手を決定
+      const prevTurnPlayerId = current.currentTurnPlayerId;
       const cpuPublicState = game.getPublicState(CPU_PLAYER_ID);
       const move = chooseCpuMove(cpuPublicState.board, difficulty, rng);
       if (move) {
@@ -93,8 +94,12 @@ export function useCpuGame(
       }
 
       syncState();
-      if (game.getState().status === "playing") {
-        scheduleTurnTimer();
+      const nextState = game.getState();
+      if (nextState.status === "playing") {
+        if (nextState.currentTurnPlayerId !== prevTurnPlayerId) {
+          // 爆弾等でターン交代した場合のみ 10 秒タイマーをリセット
+          scheduleTurnTimer();
+        }
         maybeScheduleCpuTurn();
       } else {
         clearTimers();
@@ -118,13 +123,18 @@ export function useCpuGame(
     const state = game.getState();
     if (state.status !== "playing" || state.currentTurnPlayerId !== player.id) return;
 
+    const prevTurnPlayerId = state.currentTurnPlayerId;
     const result = game.openCell(player.id, row, col, Date.now());
     if (!result.success) return;
 
     syncState();
-    if (game.getState().status === "playing") {
-      scheduleTurnTimer();
-      maybeScheduleCpuTurn();
+    const nextState = game.getState();
+    if (nextState.status === "playing") {
+      if (nextState.currentTurnPlayerId !== prevTurnPlayerId) {
+        // 爆弾等でターン交代した場合のみ 10 秒タイマーをリセットして CPU 行動を予約
+        scheduleTurnTimer();
+        maybeScheduleCpuTurn();
+      }
     } else {
       clearTimers();
     }
