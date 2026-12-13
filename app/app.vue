@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { ref, shallowRef, computed, onMounted } from "vue";
+import { ref, shallowRef, computed, watch, onMounted, onUnmounted } from "vue";
 import HomeScreen from "./components/HomeScreen.vue";
 import GameBoard from "./components/GameBoard.vue";
 import ResultScreen from "./components/ResultScreen.vue";
 import ProfileModal from "./components/ProfileModal.vue";
 import LeaderboardModal from "./components/LeaderboardModal.vue";
+import PrivateMatchModal from "./components/PrivateMatchModal.vue";
+import MatchingScreen from "./components/MatchingScreen.vue";
 import { useUser } from "./composables/useUser";
 import { useLeaderboard } from "./composables/useLeaderboard";
 import { useGameSocket } from "./composables/useGameSocket";
+import { useMatchmaking } from "./composables/useMatchmaking";
 
 const { user, fetchStats } = useUser();
 const {
@@ -16,26 +19,60 @@ const {
   error: leaderboardError,
   fetchLeaderboard,
 } = useLeaderboard();
+const matchmaking = useMatchmaking();
+
 const currentPage = ref<"home" | "random" | "private">("home");
-const currentRoomId = ref<string>("room-casual-1");
+const currentRoomId = ref<string>("");
+const currentPassphrase = ref<string | null>(null);
 const activeSocket = shallowRef<ReturnType<typeof useGameSocket> | null>(null);
 const showProfileModal = ref<boolean>(false);
 const showLeaderboardModal = ref<boolean>(false);
+const showPrivateMatchModal = ref<boolean>(false);
+
+const privateElapsedSeconds = ref<number>(0);
+let privateTimer: ReturnType<typeof setInterval> | null = null;
+
+const stopPrivateTimer = () => {
+  if (privateTimer) {
+    clearInterval(privateTimer);
+    privateTimer = null;
+  }
+};
+
+const startPrivateTimer = () => {
+  stopPrivateTimer();
+  privateElapsedSeconds.value = 0;
+  privateTimer = setInterval(() => {
+    privateElapsedSeconds.value += 1;
+  }, 1000);
+};
 
 const isPlaying = computed(() => activeSocket.value?.gameState.value?.status === "playing");
 const isGameFinished = computed(() => activeSocket.value?.gameState.value?.status === "finished");
 const currentGameState = computed(() => activeSocket.value?.gameState.value ?? null);
 const isSocketConnected = computed(() => activeSocket.value?.isConnected.value ?? false);
 
-onMounted(() => {
-  fetchStats();
-});
+const matchingStatus = computed<"connecting" | "searching" | "matched" | "waiting" | "error">(
+  () => {
+    if (currentPage.value === "random") {
+      if (matchmaking.status.value === "matched") return "matched";
+      if (matchmaking.status.value === "searching") return "searching";
+      if (matchmaking.status.value === "error") return "error";
+      return "connecting";
+    }
+    return isSocketConnected.value ? "waiting" : "connecting";
+  },
+);
 
-const handleSelectMode = (mode: "random" | "private") => {
-  currentPage.value = mode;
-  currentRoomId.value = mode === "random" ? "room-casual-1" : "room-private-alpha";
+const matchingElapsedSeconds = computed(() =>
+  currentPage.value === "random" ? matchmaking.elapsedSeconds.value : privateElapsedSeconds.value,
+);
 
-  const socket = useGameSocket(currentRoomId.value, {
+const connectToRoom = (roomId: string) => {
+  activeSocket.value?.disconnect();
+  currentRoomId.value = roomId;
+
+  const socket = useGameSocket(roomId, {
     id: user.value.id,
     name: user.value.username,
   });
@@ -44,17 +81,79 @@ const handleSelectMode = (mode: "random" | "private") => {
   socket.connect();
 };
 
+// ランダムマッチでルームIDが確定したら自動的に対戦ルームへ接続
+watch(matchmaking.matchedRoomId, (roomId) => {
+  if (roomId && currentPage.value === "random") {
+    connectToRoom(roomId);
+  }
+});
+
+// ゲーム開始時はプライベート待機タイマーを停止
+watch(isPlaying, (playing) => {
+  if (playing) {
+    stopPrivateTimer();
+  }
+});
+
+onMounted(() => {
+  fetchStats();
+});
+
+onUnmounted(() => {
+  stopPrivateTimer();
+  matchmaking.cancelMatch();
+  activeSocket.value?.disconnect();
+});
+
+const handleSelectMode = (mode: "random" | "private") => {
+  if (mode === "private") {
+    showPrivateMatchModal.value = true;
+    return;
+  }
+
+  stopPrivateTimer();
+  activeSocket.value?.disconnect();
+  activeSocket.value = null;
+  currentPage.value = "random";
+  currentRoomId.value = "";
+  currentPassphrase.value = null;
+
+  matchmaking.startRandomMatch({
+    id: user.value.id,
+    name: user.value.username,
+  });
+};
+
+const handleSubmitPrivateMatch = (roomId: string, passphrase: string) => {
+  showPrivateMatchModal.value = false;
+  matchmaking.cancelMatch();
+  currentPage.value = "private";
+  currentPassphrase.value = passphrase;
+  startPrivateTimer();
+  connectToRoom(roomId);
+};
+
 const handleRematch = () => {
   const mode = currentPage.value === "private" ? "private" : "random";
   activeSocket.value?.disconnect();
   activeSocket.value = null;
-  handleSelectMode(mode);
+  stopPrivateTimer();
+  if (mode === "private") {
+    currentPage.value = "home";
+    showPrivateMatchModal.value = true;
+  } else {
+    handleSelectMode("random");
+  }
 };
 
 const backToHome = () => {
+  stopPrivateTimer();
+  matchmaking.cancelMatch();
   activeSocket.value?.disconnect();
   activeSocket.value = null;
   currentPage.value = "home";
+  currentRoomId.value = "";
+  currentPassphrase.value = null;
   fetchStats();
 };
 
@@ -103,35 +202,25 @@ const handleFlag = (payload: { row: number; col: number }) => {
           </button>
         </div>
       </template>
-      <!-- 待機中または接続中の画面 -->
-      <div
+      <!-- マッチング待機・接続中の画面 -->
+      <MatchingScreen
         v-else-if="!isGameFinished"
-        class="bg-[#161B22] border border-[#30363D] p-8 rounded-lg max-w-md w-full text-center cell-inset"
-      >
-        <h2 class="text-xl font-bold text-[#F1C40F] crt-glow-amber mb-4 uppercase font-mono-crt">
-          [ MATCH PROTOCOL: {{ currentPage.toUpperCase() }} ]
-        </h2>
-        <div class="my-6 flex flex-col items-center">
-          <div class="w-12 h-12 border-4 border-[#58A6FF]/20 border-t-[#58A6FF] rounded-full animate-spin mb-4"></div>
-          <p class="text-sm font-mono-crt text-gray-300">
-            {{
-              isSocketConnected ? "WAITING FOR OPPONENT..." : "CONNECTING TO TACTICAL SERVER..."
-            }}
-          </p>
-          <p class="text-xs text-gray-500 font-mono-crt mt-1">
-            ROOM: {{ currentRoomId }}
-          </p>
-        </div>
-        <button
-          class="px-6 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded text-sm transition duration-200 font-mono-crt text-gray-300"
-          data-testid="return-home-btn"
-          type="button"
-          @click="backToHome"
-        >
-          Return to Terminal
-        </button>
-      </div>
+        :elapsed-seconds="matchingElapsedSeconds"
+        :error="matchmaking.error.value"
+        :mode="currentPage"
+        :opponent-name="matchmaking.opponent.value?.name ?? null"
+        :passphrase="currentPassphrase"
+        :room-id="currentRoomId || null"
+        :status="matchingStatus"
+        @cancel="backToHome"
+      />
     </div>
+    <!-- 合言葉マッチ入力モーダル -->
+    <PrivateMatchModal
+      v-if="showPrivateMatchModal"
+      @close="showPrivateMatchModal = false"
+      @submit="handleSubmitPrivateMatch"
+    />
     <!-- 決着時のリザルト画面 -->
     <ResultScreen
       v-if="isGameFinished && currentGameState"

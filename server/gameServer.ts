@@ -14,6 +14,7 @@ export class MineImposerGame {
   private turnTimer: any = null;
   private matchId: string = "match_" + Math.random().toString(36).substring(2, 10);
   private isPersisted: boolean = false;
+  private isRanked: boolean = true;
   private matchResult: SavedMatchResult | null = null;
 
   constructor(
@@ -25,6 +26,11 @@ export class MineImposerGame {
     const upgradeHeader = request.headers.get("Upgrade");
     if (!upgradeHeader || upgradeHeader !== "websocket") {
       return new Response("Expected Upgrade: websocket", { status: 426 });
+    }
+
+    const url = new URL(request.url);
+    if (url.pathname.includes("/private-") || url.searchParams.get("roomId")?.startsWith("private-")) {
+      this.isRanked = false;
     }
 
     // @ts-ignore Cloudflare Workers runtime provides WebSocketPair
@@ -221,7 +227,7 @@ export class MineImposerGame {
               matchId: this.matchId,
               winnerId: state.winnerId,
               endReason: (state.endReason as any) || "death",
-              isRanked: true,
+              isRanked: this.isRanked,
               players: [
                 { id: p1.id, name: p1.name, score: p1.score },
                 { id: p2.id, name: p2.name, score: p2.score },

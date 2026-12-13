@@ -21,7 +21,23 @@ test.describe("Tactical Gameplay & Board Interaction", () => {
     let mockBoard = createMockBoard();
     const sentMessages: any[] = [];
 
-    // WebSocket 接続をインターセプト
+    // マッチメイキング WebSocket をインターセプトして即座にマッチ成立を返却
+    await page.routeWebSocket(/.*\/api\/matchmaking\/ws.*/, (ws) => {
+      ws.onMessage((message) => {
+        const data = JSON.parse(message as string);
+        if (data.type === "enqueue") {
+          ws.send(
+            JSON.stringify({
+              type: "matched",
+              roomId: "random-e2e-room-1",
+              opponent: { id: "rival-agent-id", name: "RivalAgent" },
+            }),
+          );
+        }
+      });
+    });
+
+    // ルーム WebSocket 接続をインターセプト
     await page.routeWebSocket(/.*\/api\/room\/.*\/ws.*/, (ws) => {
       ws.onMessage((message) => {
         const data = JSON.parse(message as string);

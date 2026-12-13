@@ -33,6 +33,30 @@ describe("Worker entry point", () => {
     expect(response.status).toBe(200);
   });
 
+  it("should route /api/matchmaking/ws to Matchmaker Durable Object", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("Matchmaker response", { status: 200 }));
+    const getMock = vi.fn().mockReturnValue({ fetch: fetchMock });
+    const idFromNameMock = vi.fn().mockReturnValue("global-mm-id");
+
+    const mockEnv = {
+      GAME_SERVER: {} as any,
+      MATCHMAKER: {
+        idFromName: idFromNameMock,
+        get: getMock,
+      },
+    };
+
+    const request = new Request("http://localhost/api/matchmaking/ws", {
+      headers: { Upgrade: "websocket" },
+    });
+
+    const response = await worker.fetch(request, mockEnv as any);
+    expect(idFromNameMock).toHaveBeenCalledWith("global-matchmaker");
+    expect(getMock).toHaveBeenCalledWith("global-mm-id");
+    expect(fetchMock).toHaveBeenCalledWith(request);
+    expect(response.status).toBe(200);
+  });
+
   it("should return user stats and match history for GET /api/users/:userId/stats", async () => {
     const mockDb = {
       prepare: vi.fn((sql: string) => {
