@@ -74,6 +74,9 @@ export class Game {
   private flags: { [playerId: string]: string[] } = {};
   private turnStartedAt: number;
   private turnDurationMs: number = 10000;
+  private hasOpenedInTurn: boolean = false;
+  private hasAnyCellOpened: boolean = false;
+  private allowFirstMoveBomb: boolean = false;
   private endReason: "score" | "death" | "timeout" | "surrender" | null = null;
 
   constructor(
@@ -144,6 +147,38 @@ export class Game {
   // テスト用のモック盤面設定
   public setMockBoard(board: Cell[][]) {
     this.board = board;
+    this.allowFirstMoveBomb = true;
+    this.recalculateNeighborBombs();
+  }
+
+  private ensureFirstMoveCascadeSafe(row: number, col: number) {
+    const isProtected = (r: number, c: number) => Math.abs(r - row) <= 1 && Math.abs(c - col) <= 1;
+
+    const bombsToRelocate: [number, number][] = [];
+    const freeCellsOutside: [number, number][] = [];
+
+    for (let r = 0; r < 16; r++) {
+      for (let c = 0; c < 16; c++) {
+        if (isProtected(r, c)) {
+          if (this.board[r][c].isBomb) {
+            bombsToRelocate.push([r, c]);
+          }
+        } else if (!this.board[r][c].isBomb) {
+          freeCellsOutside.push([r, c]);
+        }
+      }
+    }
+
+    if (bombsToRelocate.length === 0) return;
+
+    for (const [br, bc] of bombsToRelocate) {
+      if (freeCellsOutside.length === 0) break;
+      const pickIdx = Math.floor(Math.random() * freeCellsOutside.length);
+      const [targetR, targetC] = freeCellsOutside.splice(pickIdx, 1)[0];
+      this.board[br][bc].isBomb = false;
+      this.board[targetR][targetC].isBomb = true;
+    }
+
     this.recalculateNeighborBombs();
   }
 
@@ -210,6 +245,12 @@ export class Game {
     const cell = this.board[row][col];
     if (cell.isOpen) return { success: false, hitBomb: false };
 
+    // 初手は必ず複数マスが開くよう、3x3 周囲の爆弾をすべて安全圏外へ退避
+    if (!this.hasAnyCellOpened && !this.allowFirstMoveBomb) {
+      this.ensureFirstMoveCascadeSafe(row, col);
+    }
+    this.hasAnyCellOpened = true;
+
     const activePlayer = this.players.find((p) => p.id === playerId)!;
     const opponentPlayer = this.players.find((p) => p.id !== playerId)!;
 
@@ -265,6 +306,7 @@ export class Game {
 
       // 直接クリックした安全なマスに対して+1点（オートオープン連鎖は0点）
       activePlayer.score += 1;
+      this.hasOpenedInTurn = true;
 
       // ゲーム終了判定（すべての安全なマスが開かれたか）
       if (this.checkAllSafeOpened()) {
@@ -277,9 +319,8 @@ export class Game {
         } else {
           this.winnerId = null; // 引き分け
         }
-      } else {
-        this.switchTurn(timestamp);
       }
+      // 安全マス開封時はターンを維持し、10秒間の間に何個でも連続開封可能
 
       return { success: true, hitBomb: false };
     }
@@ -323,6 +364,15 @@ export class Game {
       }
     }
 
+    // コミット完了時にゲームが継続中であればターンを交代
+    if (this.status === "playing") {
+      const lastTimestamp =
+        payload.actions.length > 0
+          ? payload.actions[payload.actions.length - 1].timestamp
+          : Date.now();
+      this.switchTurn(lastTimestamp);
+    }
+
     return { success: true, hitBomb: false };
   }
 
@@ -337,17 +387,20 @@ export class Game {
     const activePlayer = this.players.find((p) => p.id === this.currentTurnPlayerId)!;
     const opponentPlayer = this.players.find((p) => p.id !== this.currentTurnPlayerId)!;
 
-    activePlayer.lives -= 1;
+    // 停滞ペナルティ: 10秒以内に一度もオープンを行わなかった場合のみライフ -1
+    if (!this.hasOpenedInTurn) {
+      activePlayer.lives -= 1;
 
-    if (activePlayer.lives <= 0) {
-      this.status = "finished";
-      this.winnerId = opponentPlayer.id;
-      this.endReason = "timeout";
-      return { winnerId: opponentPlayer.id, knockout: true };
-    } else {
-      this.switchTurn(timestamp);
-      return { winnerId: null, knockout: false };
+      if (activePlayer.lives <= 0) {
+        this.status = "finished";
+        this.winnerId = opponentPlayer.id;
+        this.endReason = "timeout";
+        return { winnerId: opponentPlayer.id, knockout: true };
+      }
     }
+
+    this.switchTurn(timestamp);
+    return { winnerId: null, knockout: false };
   }
 
   public toggleFlag(playerId: string, row: number, col: number) {
@@ -373,6 +426,7 @@ export class Game {
     this.currentTurnPlayerId =
       this.currentTurnPlayerId === this.players[0].id ? this.players[1].id : this.players[0].id;
     this.turnStartedAt = timestamp;
+    this.hasOpenedInTurn = false;
   }
 
   private checkAllSafeOpened(): boolean {

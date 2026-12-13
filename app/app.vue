@@ -6,11 +6,14 @@ import ResultScreen from "./components/ResultScreen.vue";
 import ProfileModal from "./components/ProfileModal.vue";
 import LeaderboardModal from "./components/LeaderboardModal.vue";
 import PrivateMatchModal from "./components/PrivateMatchModal.vue";
+import CpuMatchModal from "./components/CpuMatchModal.vue";
 import MatchingScreen from "./components/MatchingScreen.vue";
 import { useUser } from "./composables/useUser";
 import { useLeaderboard } from "./composables/useLeaderboard";
 import { useGameSocket } from "./composables/useGameSocket";
+import { useCpuGame } from "./composables/useCpuGame";
 import { useMatchmaking } from "./composables/useMatchmaking";
+import type { CpuDifficulty } from "../shared/cpuPlayer";
 
 const { user, fetchStats } = useUser();
 const {
@@ -21,13 +24,17 @@ const {
 } = useLeaderboard();
 const matchmaking = useMatchmaking();
 
-const currentPage = ref<"home" | "random" | "private">("home");
+const currentPage = ref<"home" | "random" | "private" | "cpu">("home");
 const currentRoomId = ref<string>("");
 const currentPassphrase = ref<string | null>(null);
-const activeSocket = shallowRef<ReturnType<typeof useGameSocket> | null>(null);
+const currentCpuDifficulty = ref<CpuDifficulty>("normal");
+const activeSocket = shallowRef<
+  ReturnType<typeof useGameSocket> | ReturnType<typeof useCpuGame> | null
+>(null);
 const showProfileModal = ref<boolean>(false);
 const showLeaderboardModal = ref<boolean>(false);
 const showPrivateMatchModal = ref<boolean>(false);
+const showCpuMatchModal = ref<boolean>(false);
 
 const privateElapsedSeconds = ref<number>(0);
 let privateTimer: ReturnType<typeof setInterval> | null = null;
@@ -112,9 +119,13 @@ onUnmounted(() => {
   activeSocket.value?.disconnect();
 });
 
-const handleSelectMode = (mode: "random" | "private") => {
+const handleSelectMode = (mode: "random" | "private" | "cpu") => {
   if (mode === "private") {
     showPrivateMatchModal.value = true;
+    return;
+  }
+  if (mode === "cpu") {
+    showCpuMatchModal.value = true;
     return;
   }
 
@@ -131,6 +142,28 @@ const handleSelectMode = (mode: "random" | "private") => {
   });
 };
 
+const handleStartCpuMatch = (difficulty: CpuDifficulty) => {
+  showCpuMatchModal.value = false;
+  stopPrivateTimer();
+  matchmaking.cancelMatch();
+  activeSocket.value?.disconnect();
+
+  currentCpuDifficulty.value = difficulty;
+  currentPage.value = "cpu";
+  currentRoomId.value = `cpu-${difficulty}`;
+  currentPassphrase.value = null;
+
+  const cpuGame = useCpuGame(
+    {
+      id: user.value.id,
+      name: user.value.username,
+    },
+    difficulty,
+  );
+  activeSocket.value = cpuGame;
+  cpuGame.connect();
+};
+
 const handleSubmitPrivateMatch = (roomId: string, passphrase: string) => {
   showPrivateMatchModal.value = false;
   matchmaking.cancelMatch();
@@ -141,11 +174,13 @@ const handleSubmitPrivateMatch = (roomId: string, passphrase: string) => {
 };
 
 const handleRematch = () => {
-  const mode = currentPage.value === "private" ? "private" : "random";
+  const mode = currentPage.value;
   activeSocket.value?.disconnect();
   activeSocket.value = null;
   stopPrivateTimer();
-  if (mode === "private") {
+  if (mode === "cpu") {
+    handleStartCpuMatch(currentCpuDifficulty.value);
+  } else if (mode === "private") {
     currentPage.value = "home";
     showPrivateMatchModal.value = true;
   } else {
@@ -246,7 +281,7 @@ const handleFlag = (payload: { row: number; col: number }) => {
       </template>
       <!-- マッチング待機・接続中の画面 -->
       <MatchingScreen
-        v-else-if="!isGameFinished"
+        v-else-if="!isGameFinished && currentPage !== 'cpu'"
         :elapsed-seconds="matchingElapsedSeconds"
         :error="matchmaking.error.value || socketError"
         :mode="currentPage"
@@ -262,6 +297,12 @@ const handleFlag = (payload: { row: number; col: number }) => {
       v-if="showPrivateMatchModal"
       @close="showPrivateMatchModal = false"
       @submit="handleSubmitPrivateMatch"
+    />
+    <!-- CPU対戦 難易度選択モーダル -->
+    <CpuMatchModal
+      v-if="showCpuMatchModal"
+      @close="showCpuMatchModal = false"
+      @select="handleStartCpuMatch"
     />
     <!-- 決着時のリザルト画面 -->
     <ResultScreen

@@ -250,5 +250,45 @@ describe("GameBoard Component", () => {
       await soundBtn.trigger("click");
       expect(soundBtn.attributes("aria-pressed")).toBe("true");
     });
+
+    it("shows large turn transition banner for ~1s when turn switches, then hides", async () => {
+      const gameState = createMockGameState();
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      // Switch turn to opponent (p2)
+      await wrapper.setProps({
+        gameState: {
+          ...gameState,
+          currentTurnPlayerId: "p2",
+        },
+      });
+
+      const banner = wrapper.find('[data-testid="turn-banner"]');
+      expect(banner.exists()).toBe(true);
+      expect(banner.text()).toContain("OPPONENT TURN");
+
+      // After 1000ms banner disappears
+      vi.advanceTimersByTime(1000);
+      await wrapper.vm.$nextTick();
+      expect(wrapper.find('[data-testid="turn-banner"]').exists()).toBe(false);
+
+      // Switch turn back to player (p1)
+      await wrapper.setProps({
+        gameState: {
+          ...gameState,
+          currentTurnPlayerId: "p1",
+        },
+      });
+
+      const yourBanner = wrapper.find('[data-testid="turn-banner"]');
+      expect(yourBanner.exists()).toBe(true);
+      expect(yourBanner.text()).toContain("YOUR TURN");
+
+      vi.advanceTimersByTime(1000);
+      await wrapper.vm.$nextTick();
+      expect(wrapper.find('[data-testid="turn-banner"]').exists()).toBe(false);
+    });
   });
 });

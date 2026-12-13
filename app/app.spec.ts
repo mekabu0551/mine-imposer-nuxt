@@ -194,4 +194,21 @@ describe("App.vue integration", () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
+
+  it("opens CpuMatchModal and starts local CPU match immediately on difficulty selection", async () => {
+    const wrapper = mount(App);
+    const homeScreen = wrapper.findComponent({ name: "HomeScreen" });
+    await homeScreen.vm.$emit("select-mode", "cpu");
+
+    expect(wrapper.findComponent({ name: "CpuMatchModal" }).exists()).toBe(true);
+
+    const cpuModal = wrapper.findComponent({ name: "CpuMatchModal" });
+    await cpuModal.vm.$emit("select", "normal");
+
+    expect(wrapper.findComponent({ name: "CpuMatchModal" }).exists()).toBe(false);
+    expect(wrapper.findComponent({ name: "GameBoard" }).exists()).toBe(true);
+    expect(wrapper.text()).toContain("CPU [TACTICIAN]");
+
+    wrapper.unmount();
+  });
 });

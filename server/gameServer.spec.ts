@@ -305,22 +305,25 @@ describe("MineImposerGame Durable Object", () => {
       }
       clientWs1.send(JSON.stringify({ type: "open", row: targetRow, col: targetCol }));
 
+      // 安全マスを開けてもターンは継続し、ライフは3のまま
       const actionMsg = serverWs1.getLastMessage();
-      expect(actionMsg.state.currentTurnPlayerId).toBe("p2");
-      expect(actionMsg.state.players[0].lives).toBe(3); // タイムアウトしていないのでライフは3のまま
+      expect(actionMsg.state.currentTurnPlayerId).toBe("p1");
+      expect(actionMsg.state.players[0].lives).toBe(3);
 
-      // さらに4秒経過 (p1の開始から計11秒だが、p2に切り替わってから4秒しか経っていない)
+      // 残り3秒経過（合計10秒） -> 1回以上開封済みなのでノーペナルティで p2 へターン交代
+      vi.advanceTimersByTime(3000);
+      const switchedMsg = serverWs1.getLastMessage();
+      expect(switchedMsg.state.currentTurnPlayerId).toBe("p2");
+      expect(switchedMsg.state.players[0].lives).toBe(3);
+
+      // p2 のターンで 4 秒経過 -> まだタイムアウトしていない
       vi.advanceTimersByTime(4000);
-
-      // p2はまだタイムアウトしていないこと
       const checkMsg = serverWs1.getLastMessage();
       expect(checkMsg.state.currentTurnPlayerId).toBe("p2");
       expect(checkMsg.state.players[1].lives).toBe(3);
 
-      // p2のアクションから計10秒 (さらに6秒) 経過
+      // p2 が一度も開封せず計 10 秒（さらに 6 秒）経過 -> 停滞ペナルティでライフ 2 & p1 に交代
       vi.advanceTimersByTime(6000);
-
-      // ここでp2がタイムアウトしてライフが2になり、p1に手番が回る
       const p2TimeoutMsg = serverWs1.getLastMessage();
       expect(p2TimeoutMsg.state.currentTurnPlayerId).toBe("p1");
       expect(p2TimeoutMsg.state.players[1].lives).toBe(2);
@@ -410,6 +413,21 @@ describe("MineImposerGame Durable Object", () => {
       // p1 のライフを1にして爆弾を踏ませる
       const internalState = game.getState();
       internalState.players[0].lives = 1;
+
+      // 初手は安全保証のため、まず安全マスを1つ開けてから2手目で爆弾を踏ませる
+      let safeRow = -1;
+      let safeCol = -1;
+      for (let r = 0; r < 16; r++) {
+        for (let c = 0; c < 16; c++) {
+          if (!internalState.board[r][c].isBomb) {
+            safeRow = r;
+            safeCol = c;
+            break;
+          }
+        }
+        if (safeRow !== -1) break;
+      }
+      clientWs1.send(JSON.stringify({ type: "open", row: safeRow, col: safeCol }));
 
       let bombRow = -1;
       let bombCol = -1;

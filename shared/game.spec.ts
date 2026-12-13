@@ -79,15 +79,70 @@ describe("Game core logic", () => {
     mockBoard[0][1].isBomb = true; // (0,1) が爆弾
     game.setMockBoard(mockBoard);
 
-    // ターン1: p1 が (0,0) を開ける
+    // ターン1: p1 が (0,0) と (1,0) を連続で安全に開ける
     const result = game.openCell(p1Id, 0, 0);
     expect(result.success).toBe(true);
 
-    const state = game.getState();
+    let state = game.getState();
     expect(state.board[0][0].isOpen).toBe(true);
     expect(state.players[0].score).toBe(1); // スコア +1
     expect(state.players[0].lives).toBe(3); // ライフ減らない
-    expect(state.currentTurnPlayerId).toBe(p2Id); // ターン交代
+    expect(state.currentTurnPlayerId).toBe(p1Id); // 安全マス開封ではターン維持（10秒間連続開封可能）
+
+    // 続けて2マス目も開けられる
+    const result2 = game.openCell(p1Id, 1, 0);
+    expect(result2.success).toBe(true);
+    state = game.getState();
+    expect(state.board[1][0].isOpen).toBe(true);
+    expect(state.players[0].score).toBe(2);
+    expect(state.currentTurnPlayerId).toBe(p1Id);
+
+    // 10秒経過（handleTimeout）しても1回以上開封済みなのでノーペナルティでターン交代
+    game.handleTimeout();
+    state = game.getState();
+    expect(state.players[0].lives).toBe(3);
+    expect(state.currentTurnPlayerId).toBe(p2Id);
+  });
+
+  it("should guarantee the very first open never hits a bomb, opens multiple cells via 0-cascade, and preserves bomb count", () => {
+    const freshGame = new Game(p1Id, "P1", p2Id, "P2", 40);
+    const board = freshGame.getState().board;
+
+    // ランダム生成された盤面から意図的に爆弾マスを探す
+    let bombRow = -1;
+    let bombCol = -1;
+    for (let r = 0; r < 16; r++) {
+      for (let c = 0; c < 16; c++) {
+        if (board[r][c].isBomb) {
+          bombRow = r;
+          bombCol = c;
+          break;
+        }
+      }
+      if (bombRow !== -1) break;
+    }
+
+    expect(bombRow).toBeGreaterThanOrEqual(0);
+
+    // 初手でそのマスを開けても 3x3 周囲の爆弾が退避され、0連鎖で必ず複数マスが開くこと
+    const result = freshGame.openCell(p1Id, bombRow, bombCol);
+    expect(result.success).toBe(true);
+    expect(result.hitBomb).toBe(false);
+
+    const afterState = freshGame.getState();
+    expect(afterState.board[bombRow][bombCol].isBomb).toBe(false);
+    expect(afterState.board[bombRow][bombCol].isOpen).toBe(true);
+    expect(afterState.board[bombRow][bombCol].neighborBombs).toBe(0);
+    expect(afterState.players[0].lives).toBe(3);
+    expect(afterState.players[0].score).toBe(1);
+
+    // 0連鎖で必ず複数マス（最低でも角で4マス、中央なら9マス以上）が開いていること
+    const openedCellsCount = afterState.board.flat().filter((c) => c.isOpen).length;
+    expect(openedCellsCount).toBeGreaterThanOrEqual(4);
+
+    // 盤面全体の爆弾総数は 40 個のまま維持されていること
+    const totalBombs = afterState.board.flat().filter((c) => c.isBomb).length;
+    expect(totalBombs).toBe(40);
   });
 
   it("should handle opening a bomb cell, losing life, and alternating turn", () => {
@@ -408,7 +463,7 @@ describe("Game core logic", () => {
       expect(publicState.turnDurationMs).toBe(10000);
     });
 
-    it("should reset turnStartedAt when openCell successfully switches turn", () => {
+    it("should reset turnStartedAt when hitting a bomb switches turn, and keep turnStartedAt on safe open", () => {
       const mockBoard = Array.from({ length: 16 }, (_, r) =>
         Array.from({ length: 16 }, (_, c) => ({
           row: r,
@@ -421,9 +476,16 @@ describe("Game core logic", () => {
       mockBoard[0][1].isBomb = true;
       game.setMockBoard(mockBoard);
 
-      const newTime = 50000;
-      game.openCell(p1Id, 0, 0, newTime);
+      const initialTurnStart = game.getState().turnStartedAt;
 
+      // 安全マスを開けてもターンも開始時刻も変わらない
+      game.openCell(p1Id, 0, 0, 40000);
+      expect(game.getState().currentTurnPlayerId).toBe(p1Id);
+      expect(game.getState().turnStartedAt).toBe(initialTurnStart);
+
+      // 爆弾を踏むと即座にターンが切り替わり turnStartedAt が更新される
+      const newTime = 50000;
+      game.openCell(p1Id, 0, 1, newTime);
       const state = game.getState();
       expect(state.currentTurnPlayerId).toBe(p2Id);
       expect(state.turnStartedAt).toBe(newTime);

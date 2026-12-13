@@ -9,10 +9,11 @@ import {
   Swords as SwordsIcon,
   ShieldAlert as ShieldAlertIcon,
   Lock as LockIcon,
+  Cpu as CpuIcon,
 } from "@lucide/vue";
 
 defineEmits<{
-  (e: "select-mode", mode: "random" | "private"): void;
+  (e: "select-mode", mode: "random" | "private" | "cpu"): void;
   (e: "open-profile"): void;
   (e: "open-leaderboard"): void;
 }>();
@@ -262,6 +263,33 @@ const cancelEdit = () => {
               </span>
               <span
                 class="text-[#F1C40F] opacity-0 group-hover:opacity-100 transition duration-300 mr-2"
+              >
+                ▶
+              </span>
+            </button>
+            <!-- CPU対戦 (VS AI) -->
+            <button
+              class="w-full flex items-center justify-between p-4 bg-[#0D1117] hover:bg-[#30363D] border border-[#30363D] hover:border-[#3FB950] rounded-lg transition duration-300 group text-left cell-outset hover:crt-glow-green"
+              data-testid="cpu-match-btn"
+              @click="$emit('select-mode', 'cpu')"
+            >
+              <span class="flex items-center gap-4">
+                <span
+                  class="p-3 bg-[#3FB950]/10 group-hover:bg-[#3FB950]/20 rounded border border-[#3FB950]/30 transition duration-300"
+                >
+                  <CpuIcon class="w-6 h-6 text-[#3FB950]" />
+                </span>
+                <span class="block">
+                  <span class="block text-lg font-bold font-mono-crt text-[#3FB950] uppercase">
+                    CPU Match
+                  </span>
+                  <span class="block text-xs text-gray-500 font-sans mt-0.5">
+                    3段階のAIとオフラインで対戦練習を行います（非ランク）
+                  </span>
+                </span>
+              </span>
+              <span
+                class="text-[#3FB950] opacity-0 group-hover:opacity-100 transition duration-300 mr-2"
               >
                 ▶
               </span>
