@@ -477,4 +477,126 @@ describe("MineImposerGame Durable Object", () => {
       vi.useRealTimers();
     });
   });
+
+  describe("Reconnection, Security & Exception Handling", () => {
+    it("should never leak isBomb or neighborBombs for unopened cells (Anti-Cheat)", () => {
+      const [clientWs1, serverWs1] = createMockWebSocketPair();
+      const [clientWs2, serverWs2] = createMockWebSocketPair();
+
+      gameServer.handleSession(serverWs1 as any);
+      gameServer.handleSession(serverWs2 as any);
+
+      clientWs1.send(JSON.stringify({ type: "join", playerId: "p1", playerName: "Alice" }));
+      clientWs2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
+
+      const msg = serverWs1.getLastMessage();
+      expect(msg.type).toBe("state");
+      const allCells = msg.state.board.flat();
+      const unopenedCells = allCells.filter((c: any) => !c.isOpen);
+      expect(unopenedCells.length).toBe(256);
+      for (const cell of unopenedCells) {
+        expect("isBomb" in cell).toBe(false);
+        expect("neighborBombs" in cell).toBe(false);
+      }
+    });
+
+    it("should reject a third unauthorized player with ROOM_FULL error", () => {
+      const [c1, s1] = createMockWebSocketPair();
+      const [c2, s2] = createMockWebSocketPair();
+      const [c3, s3] = createMockWebSocketPair();
+
+      gameServer.handleSession(s1 as any);
+      gameServer.handleSession(s2 as any);
+      gameServer.handleSession(s3 as any);
+
+      c1.send(JSON.stringify({ type: "join", playerId: "p1", playerName: "Alice" }));
+      c2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
+      c3.send(JSON.stringify({ type: "join", playerId: "intruder", playerName: "Hacker" }));
+
+      const lastMsg = s3.getLastMessage();
+      expect(lastMsg.type).toBe("error");
+      expect(lastMsg.code).toBe("ROOM_FULL");
+    });
+
+    it("should reject invalid coordinates on open and flag", () => {
+      const [c1, s1] = createMockWebSocketPair();
+      const [c2, s2] = createMockWebSocketPair();
+
+      gameServer.handleSession(s1 as any);
+      gameServer.handleSession(s2 as any);
+
+      c1.send(JSON.stringify({ type: "join", playerId: "p1", playerName: "Alice" }));
+      c2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
+
+      c1.send(JSON.stringify({ type: "open", row: -1, col: 99 }));
+      expect(s1.getLastMessage().type).toBe("error");
+      expect(s1.getLastMessage().code).toBe("INVALID_COORDINATES");
+
+      c1.send(JSON.stringify({ type: "flag", row: 1.5, col: 0 }));
+      expect(s1.getLastMessage().type).toBe("error");
+      expect(s1.getLastMessage().code).toBe("INVALID_COORDINATES");
+    });
+
+    it("should notify opponent_disconnected on drop and restore state with opponent_reconnected on rejoin", () => {
+      const [c1, s1] = createMockWebSocketPair();
+      const [c2, s2] = createMockWebSocketPair();
+
+      gameServer.handleSession(s1 as any);
+      gameServer.handleSession(s2 as any);
+
+      c1.send(JSON.stringify({ type: "join", playerId: "p1", playerName: "Alice" }));
+      c2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
+
+      // p1 disconnects
+      s1.close();
+      expect(s2.getLastMessage()).toEqual({ type: "opponent_disconnected", playerId: "p1" });
+
+      // p1 reconnects with a new WebSocket
+      const [c1Re, s1Re] = createMockWebSocketPair();
+      gameServer.handleSession(s1Re as any);
+      c1Re.send(JSON.stringify({ type: "join", playerId: "p1", playerName: "Alice" }));
+
+      expect(s1Re.getLastMessage().type).toBe("state");
+      expect(s1Re.getLastMessage().state.status).toBe("playing");
+      expect(s2.getLastMessage()).toEqual({ type: "opponent_reconnected", playerId: "p1" });
+    });
+
+    it("should notify opponent_left when a player disconnects after game finishes", async () => {
+      const [c1, s1] = createMockWebSocketPair();
+      const [c2, s2] = createMockWebSocketPair();
+
+      gameServer.handleSession(s1 as any);
+      gameServer.handleSession(s2 as any);
+
+      c1.send(JSON.stringify({ type: "join", playerId: "p1", playerName: "Alice" }));
+      c2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
+
+      // Force game finish via knockout
+      const game = gameServer.getGame()!;
+      game.getState().players[0].lives = 1;
+      game.handleTimeout();
+      await flushPromises();
+
+      // p2 leaves result screen
+      s2.close();
+      expect(s1.getLastMessage()).toEqual({ type: "opponent_left", playerId: "p2" });
+    });
+
+    it("should clean up waiting player if they disconnect before opponent joins", () => {
+      const [c1, s1] = createMockWebSocketPair();
+      const [c2, s2] = createMockWebSocketPair();
+
+      gameServer.handleSession(s1 as any);
+      c1.send(JSON.stringify({ type: "join", playerId: "p1", playerName: "Alice" }));
+      expect(s1.getLastMessage().state.status).toBe("waiting");
+
+      // p1 disconnects while waiting
+      s1.close();
+
+      // p2 joins and should also be waiting (not starting a match with ghost p1)
+      gameServer.handleSession(s2 as any);
+      c2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
+      expect(s2.getLastMessage().state.status).toBe("waiting");
+    });
+  });
 });

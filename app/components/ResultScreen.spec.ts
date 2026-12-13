@@ -138,4 +138,20 @@ describe("ResultScreen component", () => {
     await wrapper.find("[data-testid='result-home-btn']").trigger("click");
     expect(wrapper.emitted("home")).toBeTruthy();
   });
+
+  it("should show opponent left notice and disable rematch button when opponentLeft is true", () => {
+    const wrapper = mount(ResultScreen, {
+      props: {
+        gameState: baseGameState,
+        opponentLeft: true,
+      },
+    });
+
+    const notice = wrapper.find("[data-testid='opponent-left-notice']");
+    expect(notice.exists()).toBe(true);
+    expect(notice.text()).toContain("相手が退出しました");
+
+    const rematchBtn = wrapper.find("[data-testid='rematch-btn']");
+    expect(rematchBtn.attributes("disabled")).toBeDefined();
+  });
 });

@@ -51,6 +51,13 @@ const isPlaying = computed(() => activeSocket.value?.gameState.value?.status ===
 const isGameFinished = computed(() => activeSocket.value?.gameState.value?.status === "finished");
 const currentGameState = computed(() => activeSocket.value?.gameState.value ?? null);
 const isSocketConnected = computed(() => activeSocket.value?.isConnected.value ?? false);
+const isSocketReconnecting = computed(() => activeSocket.value?.isReconnecting.value ?? false);
+const socketReconnectAttempts = computed(() => activeSocket.value?.reconnectAttempts.value ?? 0);
+const isOpponentDisconnected = computed(
+  () => activeSocket.value?.opponentDisconnected.value ?? false,
+);
+const isOpponentLeft = computed(() => activeSocket.value?.opponentLeft.value ?? false);
+const socketError = computed(() => activeSocket.value?.error.value ?? null);
 
 const matchingStatus = computed<"connecting" | "searching" | "matched" | "waiting" | "error">(
   () => {
@@ -190,6 +197,14 @@ const handleFlag = (payload: { row: number; col: number }) => {
     >
       <!-- ゲームが開始されている場合は GameBoard を表示 -->
       <template v-if="isPlaying && currentGameState">
+        <!-- 相手の一時切断バナー -->
+        <div
+          v-if="isOpponentDisconnected"
+          class="mb-2 px-4 py-2 bg-[#F1C40F]/10 border border-[#F1C40F]/60 rounded text-xs font-mono-crt text-[#F1C40F]"
+          data-testid="opponent-disconnected-banner"
+        >
+          OPPONENT SIGNAL LOST // 相手の再接続を待機中...
+        </div>
         <GameBoard :game-state="currentGameState" @flag="handleFlag" @open="handleOpen" />
         <div class="mt-4">
           <button
@@ -201,12 +216,39 @@ const handleFlag = (payload: { row: number; col: number }) => {
             TERMINATE & RETURN
           </button>
         </div>
+        <!-- 対戦中の自動再接続オーバーレイ -->
+        <div
+          v-if="isSocketReconnecting"
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          data-testid="reconnecting-overlay"
+        >
+          <div
+            class="bg-[#161B22] border border-[#F1C40F]/60 rounded-lg p-6 max-w-sm w-full text-center cell-inset"
+          >
+            <div
+              class="w-10 h-10 border-4 border-[#F1C40F]/20 border-t-[#F1C40F] rounded-full animate-spin mx-auto mb-4"
+            />
+            <p class="text-base font-bold font-mono-crt text-[#F1C40F] crt-glow-amber mb-1">
+              再接続中...
+            </p>
+            <p class="text-xs font-mono-crt text-gray-400 mb-4">
+              ATTEMPT {{ socketReconnectAttempts }} / 5
+            </p>
+            <button
+              type="button"
+              class="px-4 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded text-xs font-mono-crt text-gray-300 transition"
+              @click="backToHome"
+            >
+              ホームに戻る
+            </button>
+          </div>
+        </div>
       </template>
       <!-- マッチング待機・接続中の画面 -->
       <MatchingScreen
         v-else-if="!isGameFinished"
         :elapsed-seconds="matchingElapsedSeconds"
-        :error="matchmaking.error.value"
+        :error="matchmaking.error.value || socketError"
         :mode="currentPage"
         :opponent-name="matchmaking.opponent.value?.name ?? null"
         :passphrase="currentPassphrase"
@@ -225,6 +267,7 @@ const handleFlag = (payload: { row: number; col: number }) => {
     <ResultScreen
       v-if="isGameFinished && currentGameState"
       :game-state="currentGameState"
+      :opponent-left="isOpponentLeft"
       @home="backToHome"
       @rematch="handleRematch"
       @view-profile="showProfileModal = true"
