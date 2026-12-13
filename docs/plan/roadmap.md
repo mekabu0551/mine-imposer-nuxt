@@ -75,7 +75,7 @@
     * 内容: 待機列管理(Workers)、マッチング待機画面とルームへの自動遷移(FE)。
     * コミット: `feat: vertical slice - match-making and room allocation`
 
-2.  **演出・フィードバックの磨き込み**
+2.  **演出・フィードバックの磨き込み [DONE]**
     * 内容: 残り3秒の赤点滅、爆発エフェクト、サウンド(FE)。
     * コミット: `feat: polish - animations, sounds, and visual feedback`
 

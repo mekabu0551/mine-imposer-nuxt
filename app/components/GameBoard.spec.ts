@@ -1,7 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mount } from "@vue/test-utils";
 import GameBoard from "./GameBoard.vue";
 import type { PublicGameState } from "../../shared/game";
+import { resetSoundStateForTest } from "../composables/useSound";
 
 describe("GameBoard Component", () => {
   const createMockGameState = (): PublicGameState => ({
@@ -177,6 +178,77 @@ describe("GameBoard Component", () => {
       const timerEl = wrapper.find('[data-testid="turn-timer"]');
       // ゲーム終了時はタイマー非表示、もしくはFINISHED表示
       expect(timerEl.exists()).toBe(false);
+    });
+  });
+
+  describe("Visual Effects & Sound Feedback", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      localStorage.clear();
+      resetSoundStateForTest();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("applies danger-border-pulse, chromatic-aberration, and renders timer progress bar when <= 3s", () => {
+      const now = Date.now();
+      const gameState = createMockGameState();
+      gameState.turnStartedAt = now - 8000; // 残り2秒
+      gameState.turnDurationMs = 10000;
+
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      const root = wrapper.find('[data-testid="game-board-root"]');
+      expect(root.classes()).toContain("chromatic-aberration");
+      const boardFrame = wrapper.find('[data-testid="board-frame"]');
+      expect(boardFrame.classes()).toContain("danger-border-pulse");
+      const timerBar = wrapper.find('[data-testid="turn-timer-bar"]');
+      expect(timerBar.exists()).toBe(true);
+    });
+
+    it("triggers screen shake and explosion overlay when a player loses a life, then clears", async () => {
+      const gameState = createMockGameState();
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      expect(wrapper.find('[data-testid="explosion-overlay"]').exists()).toBe(false);
+
+      const damagedState: PublicGameState = {
+        ...gameState,
+        players: [{ ...gameState.players[0], lives: 2 }, { ...gameState.players[1] }],
+      };
+
+      await wrapper.setProps({ gameState: damagedState });
+
+      expect(wrapper.find('[data-testid="game-board-root"]').classes()).toContain("screen-shake");
+      expect(wrapper.find('[data-testid="explosion-overlay"]').exists()).toBe(true);
+
+      vi.advanceTimersByTime(600);
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('[data-testid="game-board-root"]').classes()).not.toContain(
+        "screen-shake",
+      );
+      expect(wrapper.find('[data-testid="explosion-overlay"]').exists()).toBe(false);
+    });
+
+    it("renders sound toggle button and toggles mute state", async () => {
+      const gameState = createMockGameState();
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      const soundBtn = wrapper.find('[data-testid="sound-toggle-btn"]');
+      expect(soundBtn.exists()).toBe(true);
+      expect(soundBtn.attributes("aria-pressed")).toBe("false");
+
+      await soundBtn.trigger("click");
+      expect(soundBtn.attributes("aria-pressed")).toBe("true");
     });
   });
 });
