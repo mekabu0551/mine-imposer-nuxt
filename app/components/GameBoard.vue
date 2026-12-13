@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import { Volume2 as Volume2Icon, VolumeX as VolumeXIcon } from "@lucide/vue";
 import type { PublicGameState, PublicCell } from "../../shared/game";
+import { useSound } from "../composables/useSound";
 
-const props = defineProps<{
+const { gameState } = defineProps<{
   gameState: PublicGameState;
 }>();
 
@@ -11,8 +13,27 @@ const emit = defineEmits<{
   (e: "flag", payload: { row: number; col: number }): void;
 }>();
 
+const {
+  isMuted,
+  toggleMute,
+  playTick,
+  playAlert,
+  playExplosion,
+  playOpen,
+  playFlag,
+  playVictory,
+  playDefeat,
+} = useSound();
+
 const currentTime = ref(Date.now());
-let timerInterval: any = null;
+const isExploding = ref(false);
+const p1ScorePop = ref(false);
+const p2ScorePop = ref(false);
+
+let timerInterval: ReturnType<typeof setInterval> | null = null;
+let explosionTimeout: ReturnType<typeof setTimeout> | null = null;
+let p1PopTimeout: ReturnType<typeof setTimeout> | null = null;
+let p2PopTimeout: ReturnType<typeof setTimeout> | null = null;
 
 onMounted(() => {
   timerInterval = setInterval(() => {
@@ -21,50 +42,129 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  if (timerInterval) {
-    clearInterval(timerInterval);
+  if (timerInterval) clearInterval(timerInterval);
+  if (explosionTimeout) clearTimeout(explosionTimeout);
+  if (p1PopTimeout) clearTimeout(p1PopTimeout);
+  if (p2PopTimeout) clearTimeout(p2PopTimeout);
+});
+
+const remainingMs = computed(() => {
+  if (!gameState.turnStartedAt || !gameState.turnDurationMs) {
+    return 10000;
   }
+  const elapsed = Math.max(0, currentTime.value - gameState.turnStartedAt);
+  return Math.max(0, gameState.turnDurationMs - elapsed);
 });
 
 const remainingSeconds = computed(() => {
-  if (!props.gameState.turnStartedAt || !props.gameState.turnDurationMs) {
+  if (!gameState.turnStartedAt || !gameState.turnDurationMs) {
     return 10;
   }
-  const elapsed = Math.max(0, currentTime.value - props.gameState.turnStartedAt);
-  const remainingMs = Math.max(0, props.gameState.turnDurationMs - elapsed);
-  return Math.ceil(remainingMs / 1000);
+  return Math.ceil(remainingMs.value / 1000);
+});
+
+const remainingPercent = computed(() => {
+  const duration = gameState.turnDurationMs || 10000;
+  return Math.max(0, Math.min(100, (remainingMs.value / duration) * 100));
 });
 
 const isWarning = computed(() => {
-  return remainingSeconds.value <= 3;
+  return gameState.status === "playing" && remainingSeconds.value <= 3;
 });
 
 const player1 = computed(() => {
-  return (
-    props.gameState.players.find((p) => p.id === props.gameState.yourPlayerId) ||
-    props.gameState.players[0]
-  );
+  return gameState.players.find((p) => p.id === gameState.yourPlayerId) || gameState.players[0];
 });
 
 const player2 = computed(() => {
-  return (
-    props.gameState.players.find((p) => p.id !== props.gameState.yourPlayerId) ||
-    props.gameState.players[1]
-  );
+  return gameState.players.find((p) => p.id !== gameState.yourPlayerId) || gameState.players[1];
 });
+
+const totalLives = computed(() => {
+  return gameState.players.reduce((sum, p) => sum + p.lives, 0);
+});
+
+const triggerExplosionEffect = () => {
+  isExploding.value = true;
+  playExplosion();
+  if (explosionTimeout) clearTimeout(explosionTimeout);
+  explosionTimeout = setTimeout(() => {
+    isExploding.value = false;
+  }, 500);
+};
+
+// ライフ減少（地雷被弾・タイムアウトダメージ）を検知して爆発・画面シェイクを発火
+watch(totalLives, (newLives, oldLives) => {
+  if (oldLives !== undefined && newLives < oldLives) {
+    triggerExplosionEffect();
+  }
+});
+
+// スコア加算ポップ演出
+watch(
+  () => player1.value?.score,
+  (newScore, oldScore) => {
+    if (oldScore !== undefined && newScore !== undefined && newScore > oldScore) {
+      p1ScorePop.value = true;
+      if (p1PopTimeout) clearTimeout(p1PopTimeout);
+      p1PopTimeout = setTimeout(() => {
+        p1ScorePop.value = false;
+      }, 350);
+    }
+  },
+);
+
+watch(
+  () => player2.value?.score,
+  (newScore, oldScore) => {
+    if (oldScore !== undefined && newScore !== undefined && newScore > oldScore) {
+      p2ScorePop.value = true;
+      if (p2PopTimeout) clearTimeout(p2PopTimeout);
+      p2PopTimeout = setTimeout(() => {
+        p2ScorePop.value = false;
+      }, 350);
+    }
+  },
+);
+
+// カウントダウン音（10〜4秒: カチッ、3〜1秒: ピッ！）
+watch(remainingSeconds, (newSec, oldSec) => {
+  if (gameState.status !== "playing") return;
+  if (oldSec !== undefined && newSec < oldSec && newSec > 0) {
+    if (newSec <= 3) {
+      playAlert();
+    } else {
+      playTick();
+    }
+  }
+});
+
+// 勝敗決着ジングル
+watch(
+  () => gameState.status,
+  (newStatus, oldStatus) => {
+    if (oldStatus !== "finished" && newStatus === "finished") {
+      if (gameState.winnerId === gameState.yourPlayerId) {
+        playVictory();
+      } else if (gameState.winnerId) {
+        playDefeat();
+      }
+    }
+  },
+);
 
 const isMyTurn = computed(() => {
-  return props.gameState.currentTurnPlayerId === props.gameState.yourPlayerId;
+  return gameState.currentTurnPlayerId === gameState.yourPlayerId;
 });
 
-const isFinished = computed(() => props.gameState.status === "finished");
+const isFinished = computed(() => gameState.status === "finished");
 
 const statusBadgeText = computed(() => {
   if (isFinished.value) {
-    if (props.gameState.winnerId === props.gameState.yourPlayerId) {
+    if (gameState.winnerId === gameState.yourPlayerId) {
       return "VICTORY";
     }
-    if (props.gameState.winnerId) {
+    if (gameState.winnerId) {
       return "DEFEAT";
     }
     return "DRAW";
@@ -74,10 +174,10 @@ const statusBadgeText = computed(() => {
 
 const statusBadgeClass = computed(() => {
   if (isFinished.value) {
-    if (props.gameState.winnerId === props.gameState.yourPlayerId) {
+    if (gameState.winnerId === gameState.yourPlayerId) {
       return "bg-[#3FB950]/30 border-[#3FB950] text-[#3FB950] crt-glow";
     }
-    if (props.gameState.winnerId) {
+    if (gameState.winnerId) {
       return "bg-[#E74C3C]/30 border-[#E74C3C] text-[#E74C3C]";
     }
     return "bg-[#F1C40F]/30 border-[#F1C40F] text-[#F1C40F]";
@@ -88,28 +188,30 @@ const statusBadgeClass = computed(() => {
 });
 
 const flatCells = computed(() => {
-  return props.gameState.board.flat();
+  return gameState.board.flat();
 });
 
 const handleCellClick = (row: number, col: number) => {
+  playOpen();
   emit("open", { row, col });
 };
 
 const handleCellContextMenu = (row: number, col: number) => {
+  playFlag();
   emit("flag", { row, col });
 };
 
 const getCellClasses = (cell: PublicCell) => {
   if (cell.isOpen) {
     if (cell.isBomb) {
-      return "bg-[#E74C3C]/30 border border-[#E74C3C] text-[#E74C3C]";
+      return "bg-[#E74C3C]/30 border border-[#E74C3C] text-[#E74C3C] bomb-detonate";
     }
-    return "bg-[#0D1117]/80 text-gray-200 border border-[#21262D]";
+    return "bg-[#0D1117]/80 text-gray-200 border border-[#21262D] cell-inset";
   }
 
   // 未開封
   const base =
-    "bg-[#21262D] border border-[#30363D] hover:bg-[#30363D] hover:border-[#58A6FF]/60 cursor-pointer active:scale-95";
+    "bg-[#21262D] border border-[#30363D] hover:bg-[#30363D] hover:border-[#58A6FF]/60 cursor-pointer active:scale-95 cell-outset";
   if (cell.isFlagged) {
     return `${base} is-flagged bg-[#F1C40F]/10 border-[#F1C40F]/60`;
   }
@@ -141,9 +243,26 @@ const getNeighborColorClass = (count: number) => {
 </script>
 
 <template>
-  <div class="flex flex-col items-center justify-center p-4 max-w-4xl mx-auto crt-screen font-sans">
+  <div
+    class="relative flex flex-col items-center justify-center p-4 max-w-4xl mx-auto crt-screen font-sans"
+    data-testid="game-board-root"
+    :class="{
+      'chromatic-aberration': isWarning,
+      'screen-shake': isExploding,
+    }"
+  >
+    <!-- 爆発フラッシュオーバーレイ -->
+    <div
+      v-if="isExploding"
+      class="fixed inset-0 z-50 pointer-events-none explosion-flash"
+      data-testid="explosion-overlay"
+    />
+
     <!-- 上部 HUD: プレイヤー情報・スコア・ライフ・ターン -->
-    <header class="w-full bg-[#161B22] border border-[#30363D] rounded-lg p-4 mb-4 cell-inset">
+    <header
+      class="w-full bg-[#161B22] border border-[#30363D] rounded-lg p-4 mb-4 cell-inset transition-colors duration-200"
+      :class="{ 'border-[#E74C3C]/70': isWarning }"
+    >
       <div class="flex items-center justify-between">
         <!-- あなたの情報 (Player 1) -->
         <div class="flex flex-col items-start min-w-[140px]">
@@ -161,7 +280,10 @@ const getNeighborColorClass = (count: number) => {
                 {{ i <= player1.lives ? "❤️" : "🖤" }}
               </span>
             </div>
-            <span class="text-lg font-bold font-mono-crt text-[#F0F6FC]">
+            <span
+              class="text-lg font-bold font-mono-crt text-[#F0F6FC] inline-block"
+              :class="{ 'score-pop': p1ScorePop }"
+            >
               {{ player1.score }}
               <span class="text-xs text-gray-500">
                 PTS
@@ -170,7 +292,7 @@ const getNeighborColorClass = (count: number) => {
           </div>
         </div>
         <!-- ターン／勝敗インジケーター & タイマー -->
-        <div class="flex flex-col items-center px-4 gap-1.5">
+        <div class="flex flex-col items-center px-4 gap-1.5 min-w-[170px]">
           <div
             class="px-4 py-1.5 rounded-full border text-xs font-mono-crt font-bold tracking-wider uppercase transition-all duration-300"
             :class="statusBadgeClass"
@@ -180,11 +302,11 @@ const getNeighborColorClass = (count: number) => {
           <!-- 10秒 権威タイマー -->
           <div
             v-if="gameState.status === 'playing'"
-            class="flex items-center gap-1.5 font-mono-crt text-xs font-bold tracking-wider px-2 py-0.5 rounded border transition-colors duration-200"
+            class="flex items-center gap-1.5 font-mono-crt text-xs font-bold tracking-wider px-2.5 py-0.5 rounded border transition-colors duration-200"
             data-testid="turn-timer"
             :class="[
               isWarning
-                ? 'timer-warning text-[#E74C3C] border-[#E74C3C]/60 bg-[#E74C3C]/10 animate-pulse crt-glow'
+                ? 'timer-warning text-[#E74C3C] border-[#E74C3C]/60 bg-[#E74C3C]/10 animate-pulse crt-glow-red'
                 : 'text-[#58A6FF] border-[#58A6FF]/40 bg-[#58A6FF]/10',
             ]"
           >
@@ -194,6 +316,18 @@ const getNeighborColorClass = (count: number) => {
             <span>
               {{ remainingSeconds }}s
             </span>
+          </div>
+          <!-- タイマー進捗バー -->
+          <div
+            v-if="gameState.status === 'playing'"
+            class="w-36 h-1.5 bg-[#0D1117] border border-[#30363D] rounded-full overflow-hidden"
+            data-testid="turn-timer-bar"
+          >
+            <div
+              class="h-full transition-all duration-100 rounded-full"
+              :class="isWarning ? 'bg-[#E74C3C]' : 'bg-[#58A6FF]'"
+              :style="{ width: `${remainingPercent}%` }"
+            />
           </div>
           <span class="text-[10px] text-gray-500 font-mono-crt tracking-widest">
             STATUS: {{ gameState.status.toUpperCase() }}
@@ -210,7 +344,10 @@ const getNeighborColorClass = (count: number) => {
             </span>
           </div>
           <div class="flex items-center gap-3">
-            <span class="text-lg font-bold font-mono-crt text-[#F0F6FC]">
+            <span
+              class="text-lg font-bold font-mono-crt text-[#F0F6FC] inline-block"
+              :class="{ 'score-pop': p2ScorePop }"
+            >
               {{ player2.score }}
               <span class="text-xs text-gray-500">
                 PTS
@@ -227,7 +364,9 @@ const getNeighborColorClass = (count: number) => {
     </header>
     <!-- 16x16 盤面グリッド -->
     <main
-      class="bg-[#161B22] border-2 border-[#30363D] p-3 rounded-lg shadow-2xl cell-inset select-none"
+      class="bg-[#161B22] border-2 border-[#30363D] p-3 rounded-lg shadow-2xl cell-inset select-none transition-colors duration-200"
+      data-testid="board-frame"
+      :class="{ 'danger-border-pulse': isWarning }"
     >
       <div class="grid grid-cols-16 gap-[2px] bg-[#0D1117] p-1 border border-[#30363D]/50 rounded">
         <button
@@ -262,16 +401,33 @@ const getNeighborColorClass = (count: number) => {
         </button>
       </div>
     </main>
-    <!-- 下部 操作ガイド -->
+    <!-- 下部 操作ガイド & サウンドトグル -->
     <footer
-      class="mt-3 text-[11px] font-mono-crt text-gray-500 tracking-wider flex items-center gap-6"
+      class="mt-3 w-full text-[11px] font-mono-crt text-gray-500 tracking-wider flex items-center justify-between gap-4"
     >
-      <span>
-        [L-CLICK]: OPEN MINE CELL
-      </span>
-      <span>
-        [R-CLICK]: TOGGLE DEFUSE FLAG
-      </span>
+      <div class="flex items-center gap-6">
+        <span>
+          [L-CLICK]: OPEN MINE CELL
+        </span>
+        <span>
+          [R-CLICK]: TOGGLE DEFUSE FLAG
+        </span>
+      </div>
+      <button
+        type="button"
+        class="flex items-center gap-1.5 px-2.5 py-1 bg-[#161B22] hover:bg-[#30363D] border border-[#30363D] rounded text-xs font-mono-crt transition"
+        :class="isMuted ? 'text-gray-500' : 'text-[#58A6FF]'"
+        :aria-pressed="isMuted"
+        data-testid="sound-toggle-btn"
+        title="Toggle Audio Feedback"
+        @click="toggleMute"
+      >
+        <VolumeXIcon v-if="isMuted" class="w-3.5 h-3.5" />
+        <Volume2Icon v-else class="w-3.5 h-3.5" />
+        <span>
+          {{ isMuted ? "AUDIO: OFF" : "AUDIO: ON" }}
+        </span>
+      </button>
     </footer>
   </div>
 </template>
