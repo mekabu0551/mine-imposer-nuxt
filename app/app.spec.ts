@@ -121,4 +121,77 @@ describe("App.vue integration", () => {
 
     vi.unstubAllGlobals();
   });
+
+  it("displays reconnecting overlay when game socket drops unexpectedly during play", async () => {
+    vi.useFakeTimers();
+    const sockets: any[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        url: string;
+        readyState = 1;
+        onopen: any = null;
+        onmessage: any = null;
+        onclose: any = null;
+        onerror: any = null;
+        send = vi.fn();
+        close = vi.fn(() => {
+          this.readyState = 3;
+          this.onclose?.();
+        });
+        constructor(url: string) {
+          this.url = url;
+          sockets.push(this);
+        }
+      },
+    );
+
+    const wrapper = mount(App);
+    const homeScreen = wrapper.findComponent({ name: "HomeScreen" });
+    await homeScreen.vm.$emit("select-mode", "private");
+    await wrapper
+      .findComponent({ name: "PrivateMatchModal" })
+      .vm.$emit("submit", "private-reconn", "reconn");
+
+    const gameWs = sockets[0];
+    gameWs.onopen?.();
+    gameWs.onmessage?.({
+      data: JSON.stringify({
+        type: "state",
+        state: {
+          board: Array.from({ length: 16 }, (_, r) =>
+            Array.from({ length: 16 }, (_, c) => ({
+              row: r,
+              col: c,
+              isOpen: false,
+              isFlagged: false,
+            })),
+          ),
+          players: [
+            { id: "u1", name: "Alpha", score: 0, lives: 3 },
+            { id: "u2", name: "Bravo", score: 0, lives: 3 },
+          ],
+          currentTurnPlayerId: "u1",
+          winnerId: null,
+          status: "playing",
+          yourPlayerId: "u1",
+          turnStartedAt: Date.now(),
+          turnDurationMs: 10000,
+        },
+      }),
+    });
+    await wrapper.vm.$nextTick();
+
+    // Simulate unexpected drop during gameplay
+    gameWs.onclose?.();
+    await wrapper.vm.$nextTick();
+
+    const overlay = wrapper.find('[data-testid="reconnecting-overlay"]');
+    expect(overlay.exists()).toBe(true);
+    expect(overlay.text()).toContain("再接続中");
+
+    wrapper.unmount();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 });

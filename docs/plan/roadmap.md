@@ -79,7 +79,7 @@
     * 内容: 残り3秒の赤点滅、爆発エフェクト、サウンド(FE)。
     * コミット: `feat: polish - animations, sounds, and visual feedback`
 
-3.  **再接続・セキュリティ・堅牢化**
+3.  **再接続・セキュリティ・堅牢化 [DONE]**
     * 内容: 切断時の再接続(DO/FE)、盤面情報の隠蔽(Anti-cheat)、最終的な例外処理。
     * コミット: `feat: robust reconnection and security hardening`
 

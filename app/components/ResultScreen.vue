@@ -2,9 +2,15 @@
 import { computed } from "vue";
 import type { PublicGameState } from "../../shared/game";
 
-const props = defineProps<{
-  gameState: PublicGameState;
-}>();
+const props = withDefaults(
+  defineProps<{
+    gameState: PublicGameState;
+    opponentLeft?: boolean;
+  }>(),
+  {
+    opponentLeft: false,
+  },
+);
 
 const emit = defineEmits<{
   (e: "rematch"): void;
@@ -205,11 +211,23 @@ const ratingDiffColor = computed(() => {
           </span>
         </div>
       </div>
+      <!-- Opponent Left Notice -->
+      <div
+        v-if="opponentLeft"
+        class="mb-4 px-4 py-2.5 bg-[#E74C3C]/10 border border-[#E74C3C]/50 rounded-lg text-center text-xs font-mono-crt text-[#E74C3C]"
+        data-testid="opponent-left-notice"
+      >
+        相手が退出しました（再戦は利用できません）
+      </div>
       <!-- Action Buttons -->
       <div class="flex flex-col sm:flex-row gap-3 font-mono-crt">
         <button
           type="button"
-          class="flex-1 py-3 px-4 bg-[#238636] hover:bg-[#2ea043] text-white font-bold rounded-lg text-sm transition-all duration-200 shadow-lg shadow-[#238636]/20 active:scale-[0.98] border border-[#3fb950]/50"
+          class="flex-1 py-3 px-4 font-bold rounded-lg text-sm transition-all duration-200 border"
+          :class="opponentLeft
+            ? 'bg-gray-800 text-gray-500 border-gray-700 cursor-not-allowed opacity-60'
+            : 'bg-[#238636] hover:bg-[#2ea043] text-white shadow-lg shadow-[#238636]/20 active:scale-[0.98] border-[#3fb950]/50'"
+          :disabled="opponentLeft"
           data-testid="rematch-btn"
           @click="emit('rematch')"
         >

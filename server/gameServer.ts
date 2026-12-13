@@ -6,6 +6,19 @@ interface SessionMeta {
   playerName?: string;
 }
 
+function isValidCoordinate(row: unknown, col: unknown): row is number {
+  return (
+    typeof row === "number" &&
+    typeof col === "number" &&
+    Number.isInteger(row) &&
+    Number.isInteger(col) &&
+    row >= 0 &&
+    row < 16 &&
+    col >= 0 &&
+    col < 16
+  );
+}
+
 export class MineImposerGame {
   private sessions: Map<WebSocket, SessionMeta> = new Map();
   private joinedPlayers: { id: string; name: string }[] = [];
@@ -65,10 +78,10 @@ export class MineImposerGame {
             this.handleJoin(ws, meta, data.playerId, data.playerName);
             break;
           case "open":
-            this.handleOpen(meta, data.row, data.col);
+            this.handleOpen(ws, meta, data.row, data.col);
             break;
           case "flag":
-            this.handleFlag(meta, data.row, data.col);
+            this.handleFlag(ws, meta, data.row, data.col);
             break;
           case "commit":
             this.handleCommit(ws, meta, data.actions);
@@ -80,7 +93,29 @@ export class MineImposerGame {
     });
 
     ws.addEventListener("close", () => {
+      const disconnectedPlayerId = meta.playerId;
       this.sessions.delete(ws);
+
+      if (disconnectedPlayerId) {
+        if (!this.game) {
+          // 待機中に切断したプレイヤーをクリーンアップ
+          this.joinedPlayers = this.joinedPlayers.filter((p) => p.id !== disconnectedPlayerId);
+        } else {
+          const status = this.game.getState().status;
+          if (status === "finished") {
+            this.notifyOpponents(disconnectedPlayerId, {
+              type: "opponent_left",
+              playerId: disconnectedPlayerId,
+            });
+          } else if (status === "playing") {
+            this.notifyOpponents(disconnectedPlayerId, {
+              type: "opponent_disconnected",
+              playerId: disconnectedPlayerId,
+            });
+          }
+        }
+      }
+
       if (this.sessions.size === 0) {
         this.clearTurnTimer();
       }
@@ -88,14 +123,32 @@ export class MineImposerGame {
   }
 
   private handleJoin(ws: WebSocket, meta: SessionMeta, playerId: string, playerName: string) {
-    meta.playerId = playerId;
-    meta.playerName = playerName;
+    if (!playerId || typeof playerId !== "string") {
+      this.sendError(ws, "INVALID_PLAYER", "Valid playerId is required");
+      return;
+    }
 
     const existingIndex = this.joinedPlayers.findIndex((p) => p.id === playerId);
+    if (existingIndex < 0 && (this.joinedPlayers.length >= 2 || this.game)) {
+      this.sendError(ws, "ROOM_FULL", "Room is already full");
+      return;
+    }
+
+    // 同一 playerId の古いセッションがあれば差し替え
+    for (const [oldWs, oldMeta] of this.sessions.entries()) {
+      if (oldWs !== ws && oldMeta.playerId === playerId) {
+        this.sessions.delete(oldWs);
+      }
+    }
+
+    const isRejoining = existingIndex >= 0 && this.game !== null;
+    meta.playerId = playerId;
+    meta.playerName = playerName || `Guest_${playerId.substring(0, 4)}`;
+
     if (existingIndex >= 0) {
-      this.joinedPlayers[existingIndex] = { id: playerId, name: playerName };
-    } else if (this.joinedPlayers.length < 2) {
-      this.joinedPlayers.push({ id: playerId, name: playerName });
+      this.joinedPlayers[existingIndex] = { id: playerId, name: meta.playerName };
+    } else {
+      this.joinedPlayers.push({ id: playerId, name: meta.playerName });
     }
 
     if (this.joinedPlayers.length === 2 && !this.game) {
@@ -105,8 +158,14 @@ export class MineImposerGame {
       this.broadcastState();
       this.startTurnTimer();
     } else if (this.game) {
-      // 既にゲーム開始済み
+      // 既にゲーム開始済み（再接続含む）
       this.sendStateToSession(ws, meta);
+      if (isRejoining) {
+        this.notifyOpponents(playerId, {
+          type: "opponent_reconnected",
+          playerId,
+        });
+      }
     } else {
       // 1人目: 待機状態
       const waitingState: PublicGameState = {
@@ -119,7 +178,7 @@ export class MineImposerGame {
           })),
         ),
         players: [
-          { id: playerId, name: playerName, score: 0, lives: 3 },
+          { id: playerId, name: meta.playerName, score: 0, lives: 3 },
           { id: "pending", name: "Waiting...", score: 0, lives: 3 },
         ],
         currentTurnPlayerId: playerId,
@@ -134,9 +193,17 @@ export class MineImposerGame {
     }
   }
 
-  private async handleOpen(meta: SessionMeta, row: number, col: number) {
+  private async handleOpen(ws: WebSocket, meta: SessionMeta, row: unknown, col: unknown) {
     if (!this.game || !meta.playerId) return;
-    this.game.openCell(meta.playerId, row, col);
+    if (!isValidCoordinate(row, col)) {
+      this.sendError(
+        ws,
+        "INVALID_COORDINATES",
+        "Cell coordinates must be integers between 0 and 15",
+      );
+      return;
+    }
+    this.game.openCell(meta.playerId, row, col as number);
     this.turnStartTime = Date.now();
     this.broadcastState();
 
@@ -147,9 +214,17 @@ export class MineImposerGame {
     }
   }
 
-  private handleFlag(meta: SessionMeta, row: number, col: number) {
+  private handleFlag(ws: WebSocket, meta: SessionMeta, row: unknown, col: unknown) {
     if (!this.game || !meta.playerId) return;
-    this.game.toggleFlag(meta.playerId, row, col);
+    if (!isValidCoordinate(row, col)) {
+      this.sendError(
+        ws,
+        "INVALID_COORDINATES",
+        "Cell coordinates must be integers between 0 and 15",
+      );
+      return;
+    }
+    this.game.toggleFlag(meta.playerId, row, col as number);
     this.broadcastState();
   }
 
@@ -165,12 +240,10 @@ export class MineImposerGame {
     );
 
     if (!result.success) {
-      ws.send(
-        JSON.stringify({
-          type: "error",
-          code: result.error,
-          message: "Commit validation failed: " + result.error,
-        }),
+      this.sendError(
+        ws,
+        result.error || "COMMIT_FAILED",
+        "Commit validation failed: " + result.error,
       );
       return;
     }
@@ -182,6 +255,27 @@ export class MineImposerGame {
       await this.checkGameFinish();
     } else {
       this.startTurnTimer();
+    }
+  }
+
+  private sendError(ws: WebSocket, code: string, message: string) {
+    try {
+      ws.send(JSON.stringify({ type: "error", code, message }));
+    } catch (err) {
+      console.error("Failed to send error message:", err);
+    }
+  }
+
+  private notifyOpponents(senderPlayerId: string, payload: Record<string, unknown>) {
+    const serialized = JSON.stringify(payload);
+    for (const [sessionWs, sessionMeta] of this.sessions.entries()) {
+      if (sessionMeta.playerId && sessionMeta.playerId !== senderPlayerId) {
+        try {
+          sessionWs.send(serialized);
+        } catch (err) {
+          console.error("Failed to notify opponent:", err);
+        }
+      }
     }
   }
 

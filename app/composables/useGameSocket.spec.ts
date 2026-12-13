@@ -180,4 +180,84 @@ describe("useGameSocket Composable", () => {
 
     expect(error.value).toBe("TURN_TIMEOUT_EXCEEDED: Action delayed");
   });
+
+  describe("Reconnection & Opponent Presence", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("automatically reconnects with backoff after unexpected socket close and rejoins", () => {
+      const { connect, isConnected, isReconnecting, reconnectAttempts } = useGameSocket(
+        "room-reconn-1",
+        { id: "p1", name: "Player 1" },
+      );
+
+      connect("ws://localhost:8787");
+      vi.advanceTimersByTime(10);
+      expect(isConnected.value).toBe(true);
+      expect(MockWebSocketClient.instances).toHaveLength(1);
+
+      // Unexpected close
+      MockWebSocketClient.instances[0].close();
+      expect(isConnected.value).toBe(false);
+      expect(isReconnecting.value).toBe(true);
+      expect(reconnectAttempts.value).toBe(1);
+
+      // After 500ms backoff, new WebSocket is created and opened
+      vi.advanceTimersByTime(500);
+      expect(MockWebSocketClient.instances).toHaveLength(2);
+      vi.advanceTimersByTime(10);
+
+      expect(isConnected.value).toBe(true);
+      expect(isReconnecting.value).toBe(false);
+      expect(reconnectAttempts.value).toBe(0);
+      expect(JSON.parse(MockWebSocketClient.instances[1].sent[0])).toEqual({
+        type: "join",
+        playerId: "p1",
+        playerName: "Player 1",
+      });
+    });
+
+    it("does not reconnect after explicit disconnect()", () => {
+      const { connect, disconnect, isReconnecting } = useGameSocket("room-reconn-2", {
+        id: "p1",
+        name: "Player 1",
+      });
+
+      connect("ws://localhost:8787");
+      vi.advanceTimersByTime(10);
+      disconnect();
+
+      expect(isReconnecting.value).toBe(false);
+      vi.advanceTimersByTime(5000);
+      expect(MockWebSocketClient.instances).toHaveLength(1);
+    });
+
+    it("tracks opponent_disconnected, opponent_reconnected, and opponent_left messages", () => {
+      const { connect, opponentDisconnected, opponentLeft } = useGameSocket("room-presence", {
+        id: "p1",
+        name: "Player 1",
+      });
+
+      connect("ws://localhost:8787");
+      vi.advanceTimersByTime(10);
+      const ws = MockWebSocketClient.instances[0];
+
+      expect(opponentDisconnected.value).toBe(false);
+      expect(opponentLeft.value).toBe(false);
+
+      ws.receiveMessage({ type: "opponent_disconnected", playerId: "p2" });
+      expect(opponentDisconnected.value).toBe(true);
+
+      ws.receiveMessage({ type: "opponent_reconnected", playerId: "p2" });
+      expect(opponentDisconnected.value).toBe(false);
+
+      ws.receiveMessage({ type: "opponent_left", playerId: "p2" });
+      expect(opponentLeft.value).toBe(true);
+    });
+  });
 });
