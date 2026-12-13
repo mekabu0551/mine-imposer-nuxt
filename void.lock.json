@@ -3,19 +3,27 @@
   "source": {
     "name": "mine-imposer-nuxt",
     "compatibility_date": "2026-02-24",
-    "compatibility_flags": ["nodejs_compat", "nodejs_als"]
+    "compatibility_flags": [
+      "nodejs_compat",
+      "nodejs_als"
+    ]
   },
   "resolved": {
     "name": "mine-imposer-nuxt",
     "compatibility_date": "2026-02-24",
-    "compatibility_flags": ["nodejs_compat", "nodejs_als"],
+    "compatibility_flags": [
+      "nodejs_compat",
+      "nodejs_als"
+    ],
     "d1_databases": [
       {
         "binding": "DB",
-        "database_name": "default",
-        "database_id": "local"
+        "database_name": "mine-imposer-nuxt-db",
+        "database_id": "68589bab-bc10-490a-9687-61a342b7677f",
+        "migrations_dir": "./db/migrations"
       }
-    ]
+    ],
+    "account_id": "6fda3ddd7ef65b2ff60c4ad8cd0ef2ee"
   },
-  "text": "{\n  \"name\": \"mine-imposer-nuxt\",\n  \"compatibility_date\": \"2026-02-24\",\n  \"compatibility_flags\": [\n    \"nodejs_compat\",\n    \"nodejs_als\"\n  ],\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"default\",\n      \"database_id\": \"local\"\n    }\n  ]\n}\n"
+  "text": "{\n  \"name\": \"mine-imposer-nuxt\",\n  \"compatibility_date\": \"2026-02-24\",\n  \"compatibility_flags\": [\n    \"nodejs_compat\",\n    \"nodejs_als\"\n  ],\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"mine-imposer-nuxt-db\",\n      \"database_id\": \"68589bab-bc10-490a-9687-61a342b7677f\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ],\n  \"account_id\": \"6fda3ddd7ef65b2ff60c4ad8cd0ef2ee\"\n}\n"
 }
