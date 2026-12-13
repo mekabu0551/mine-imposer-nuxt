@@ -179,7 +179,7 @@ const handleFlag = (payload: { row: number; col: number }) => {
 <template>
   <div class="min-h-screen bg-[#0D1117] text-[#F0F6FC]">
     <HomeScreen
-      v-if='currentPage === "home"'
+      v-if="currentPage === 'home'"
       @open-leaderboard="handleOpenLeaderboard"
       @open-profile="handleOpenProfile"
       @select-mode="handleSelectMode"
@@ -193,9 +193,9 @@ const handleFlag = (payload: { row: number; col: number }) => {
         <GameBoard :game-state="currentGameState" @flag="handleFlag" @open="handleOpen" />
         <div class="mt-4">
           <button
+            type="button"
             class="px-4 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded text-xs transition duration-200 font-mono-crt text-gray-400 hover:text-white"
             data-testid="return-home-btn"
-            type="button"
             @click="backToHome"
           >
             TERMINATE & RETURN

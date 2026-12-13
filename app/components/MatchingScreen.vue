@@ -38,6 +38,8 @@ const statusMessage = computed(() => {
       return "WAITING FOR OPPONENT...";
     case "error":
       return "SIGNAL INTERRUPTED";
+    default:
+      return "CONNECTING TO TACTICAL SERVER...";
   }
 });
 </script>
@@ -54,13 +56,11 @@ const statusMessage = computed(() => {
     <div class="my-6 flex flex-col items-center">
       <!-- ローディング / 状態インジケーター -->
       <div
-        v-if='status !== "error"'
+        v-if="status !== 'error'"
         class="w-14 h-14 border-4 rounded-full mb-4 transition-colors"
-        :class='
-          status === "matched"
-            ? "border-[#3FB950] bg-[#3FB950]/10 animate-pulse"
-            : "border-[#58A6FF]/20 border-t-[#58A6FF] animate-spin"
-        '
+        :class="status === 'matched'
+          ? 'border-[#3FB950] bg-[#3FB950]/10 animate-pulse'
+          : 'border-[#58A6FF]/20 border-t-[#58A6FF] animate-spin'"
       ></div>
       <div
         v-else
@@ -72,13 +72,11 @@ const statusMessage = computed(() => {
       <!-- ステータスメッセージ -->
       <p
         class="text-sm font-mono-crt tracking-wide"
-        :class='
-          status === "matched"
-            ? "text-[#3FB950]"
-            : status === "error"
-              ? "text-[#E74C3C]"
-              : "text-gray-300"
-        '
+        :class="status === 'matched'
+          ? 'text-[#3FB950]'
+          : status === 'error'
+            ? 'text-[#E74C3C]'
+            : 'text-gray-300'"
       >
         {{ statusMessage }}
       </p>
@@ -116,10 +114,10 @@ const statusMessage = computed(() => {
     </div>
 
     <button
+      type="button"
       class="px-6 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded text-sm transition duration-200 font-mono-crt text-gray-300"
       data-testid="return-home-btn"
-      type="button"
-      @click='$emit("cancel")'
+      @click="$emit('cancel')"
     >
       Cancel & Return to Terminal
     </button>

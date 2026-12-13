@@ -34,7 +34,9 @@ describe("Worker entry point", () => {
   });
 
   it("should route /api/matchmaking/ws to Matchmaker Durable Object", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response("Matchmaker response", { status: 200 }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("Matchmaker response", { status: 200 }));
     const getMock = vi.fn().mockReturnValue({ fetch: fetchMock });
     const idFromNameMock = vi.fn().mockReturnValue("global-mm-id");
 
