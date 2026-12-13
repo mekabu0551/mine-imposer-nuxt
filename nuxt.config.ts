@@ -1,3 +1,5 @@
+import { voidPlugin } from "void";
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
@@ -25,6 +27,9 @@ export default defineNuxtConfig({
     },
   },
   nitro: {
+    preset: "cloudflare-module",
+    modules: ["void/nitro"],
+    cloudflare: { dev: { configPath: "./.void-wrangler.jsonc" } },
     typescript: {
       tsConfig: {
         compilerOptions: {
@@ -32,6 +37,9 @@ export default defineNuxtConfig({
         },
       },
     },
+  },
+  vite: {
+    plugins: [voidPlugin()],
   },
   app: {
     head: {

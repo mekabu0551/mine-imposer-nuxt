@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "source": {
+    "name": "mine-imposer-nuxt",
+    "compatibility_date": "2026-02-24",
+    "compatibility_flags": ["nodejs_compat", "nodejs_als"]
+  },
+  "resolved": {
+    "name": "mine-imposer-nuxt",
+    "compatibility_date": "2026-02-24",
+    "compatibility_flags": ["nodejs_compat", "nodejs_als"],
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "default",
+        "database_id": "local"
+      }
+    ]
+  },
+  "text": "{\n  \"name\": \"mine-imposer-nuxt\",\n  \"compatibility_date\": \"2026-02-24\",\n  \"compatibility_flags\": [\n    \"nodejs_compat\",\n    \"nodejs_als\"\n  ],\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"default\",\n      \"database_id\": \"local\"\n    }\n  ]\n}\n"
+}
