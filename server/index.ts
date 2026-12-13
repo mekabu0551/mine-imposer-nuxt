@@ -1,11 +1,13 @@
 import type { D1Database, DurableObjectNamespace } from "@cloudflare/workers-types";
-import { getUserMatchHistory, getUserStats } from "./db/matchRepository";
+import { getLeaderboard, getUserMatchHistory, getUserStats } from "./db/matchRepository";
 import { MineImposerGame } from "./gameServer";
+import { Matchmaker } from "./matchmaker";
 
-export { MineImposerGame };
+export { MineImposerGame, Matchmaker };
 
 export interface Env {
   GAME_SERVER: DurableObjectNamespace;
+  MATCHMAKER?: DurableObjectNamespace;
   DB?: D1Database;
 }
 
@@ -22,6 +24,13 @@ export async function fetchHandler(request: Request, env: Env): Promise<Response
   }
 
   const url = new URL(request.url);
+
+  // ランダムマッチ待機列 Durable Object への WebSocket プロキシ
+  if (url.pathname === "/api/matchmaking/ws" && env.MATCHMAKER) {
+    const id = env.MATCHMAKER.idFromName("global-matchmaker");
+    const stub = env.MATCHMAKER.get(id);
+    return stub.fetch(request as any) as any;
+  }
 
   // ルームIDに基づいた Durable Object への WebSocket プロキシ
   // パス例: /api/room/:roomId/ws または /ws?roomId=...
@@ -65,6 +74,25 @@ export async function fetchHandler(request: Request, env: Env): Promise<Response
           winRate,
         },
         recentMatches,
+      }),
+      { headers: corsHeaders },
+    );
+  }
+
+  // グローバルリーダーボード取得 API
+  // パス例: /api/leaderboard?limit=50
+  if (url.pathname === "/api/leaderboard") {
+    let leaderboard: any[] = [];
+    if (env.DB) {
+      const limitParam = parseInt(url.searchParams.get("limit") || "50", 10);
+      const limit = isNaN(limitParam) ? 50 : Math.min(Math.max(limitParam, 1), 100);
+      leaderboard = await getLeaderboard(env.DB as any, limit);
+    }
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        leaderboard,
       }),
       { headers: corsHeaders },
     );

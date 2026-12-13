@@ -62,7 +62,7 @@
     * 内容: 試合終了後の遷移(FE)、D1からの戦績・レート取得API(Worker)、統計グラフ表示(FE)。
     * コミット: `feat: vertical slice - result screen and user statistics`
 
-3.  **リーダーボード機能**
+3.  **リーダーボード機能 [DONE]**
     * 内容: 全ユーザーのレート集計(Worker/D1)、ランキング画面(FE)。
     * コミット: `feat: vertical slice - global leaderboard implementation`
 
@@ -71,7 +71,7 @@
 ## Phase 4: マッチングとUXの完成
 **目的**: 対人対戦を成立させ、ゲームとしての完成度（演出・堅牢性）を高める。
 
-1.  **マッチングシステム (ランダム/合言葉)**
+1.  **マッチングシステム (ランダム/合言葉) [DONE]**
     * 内容: 待機列管理(Workers)、マッチング待機画面とルームへの自動遷移(FE)。
     * コミット: `feat: vertical slice - match-making and room allocation`
 
