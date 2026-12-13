@@ -35,33 +35,37 @@ const getRankSymbol = (rank: number) => {
   <div
     class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
     data-testid="leaderboard-modal-backdrop"
-    @click.self='emit("close")'
+    @click.self="emit('close')"
   >
-    <div class="w-full max-w-3xl bg-[#161B22] border-2 border-[#30363D] rounded-xl p-6 sm:p-8 shadow-2xl relative overflow-hidden font-sans crt-screen max-h-[90vh] flex flex-col">
+    <div
+      class="w-full max-w-3xl bg-[#161B22] border-2 border-[#30363D] rounded-xl p-6 sm:p-8 shadow-2xl relative overflow-hidden font-sans crt-screen max-h-[90vh] flex flex-col"
+    >
       <!-- Top Terminal Header -->
-      <div class="flex items-center justify-between border-b border-[#30363D] pb-3 mb-6 font-mono-crt text-xs text-gray-400">
+      <div
+        class="flex items-center justify-between border-b border-[#30363D] pb-3 mb-6 font-mono-crt text-xs text-gray-400"
+      >
         <span class="flex items-center gap-2">
           <span class="inline-block w-2 h-2 rounded-full bg-[#58A6FF] animate-pulse"></span>
           GLOBAL RANKINGS // ELO LEADERBOARD
         </span>
         <div class="flex items-center gap-2">
           <button
+            type="button"
             class="text-gray-400 hover:text-white px-2 py-1 bg-gray-800/80 rounded border border-gray-600 transition flex items-center gap-1 text-xs"
             data-testid="refresh-leaderboard-btn"
-            type="button"
             :disabled="loading"
-            @click='emit("refresh")'
+            @click="emit('refresh')"
           >
-            <span :class='{ "animate-spin": loading }'>
+            <span :class="{ 'animate-spin': loading }">
               ↻
             </span>
             REFRESH
           </button>
           <button
+            type="button"
             class="text-gray-400 hover:text-white px-2 py-1 bg-gray-800/80 rounded border border-gray-600 transition text-xs"
             data-testid="close-leaderboard-btn"
-            type="button"
-            @click='emit("close")'
+            @click="emit('close')"
           >
             ✕ CLOSE
           </button>
@@ -73,7 +77,9 @@ const getRankSymbol = (rank: number) => {
         class="py-16 text-center font-mono-crt text-gray-400 flex flex-col items-center justify-center gap-4"
         data-testid="leaderboard-loading"
       >
-        <div class="w-8 h-8 border-2 border-[#58A6FF] border-t-transparent rounded-full animate-spin"></div>
+        <div
+          class="w-8 h-8 border-2 border-[#58A6FF] border-t-transparent rounded-full animate-spin"
+        ></div>
         <div class="tracking-widest text-sm text-[#58A6FF] animate-pulse">
           SCANNING SATELLITE TELEMETRY...
         </div>
@@ -91,9 +97,9 @@ const getRankSymbol = (rank: number) => {
           {{ error }}
         </div>
         <button
-          class="mt-4 px-4 py-1.5 bg-[#E74C3C]/20 hover:bg-[#E74C3C]/30 text-white rounded border border-[#E74C3C] text-xs transition"
           type="button"
-          @click='emit("refresh")'
+          class="mt-4 px-4 py-1.5 bg-[#E74C3C]/20 hover:bg-[#E74C3C]/30 text-white rounded border border-[#E74C3C] text-xs transition"
+          @click="emit('refresh')"
         >
           RETRY UPLINK
         </button>
@@ -103,11 +109,15 @@ const getRankSymbol = (rank: number) => {
         <!-- Top 3 Podium Highlights -->
         <div v-if="topThree.length >= 3" class="grid grid-cols-3 gap-3 mb-6 font-mono-crt">
           <!-- 2nd Place -->
-          <div class="bg-[#0D1117] border border-[#58A6FF]/40 rounded-lg p-3 text-center flex flex-col items-center justify-between order-1">
+          <div
+            class="bg-[#0D1117] border border-[#58A6FF]/40 rounded-lg p-3 text-center flex flex-col items-center justify-between order-1"
+          >
             <div class="text-[10px] text-gray-400 uppercase tracking-widest">
               RANK 02
             </div>
-            <div class="w-8 h-8 rounded-full bg-[#58A6FF]/20 text-[#58A6FF] border border-[#58A6FF] flex items-center justify-center font-bold text-sm my-1">
+            <div
+              class="w-8 h-8 rounded-full bg-[#58A6FF]/20 text-[#58A6FF] border border-[#58A6FF] flex items-center justify-center font-bold text-sm my-1"
+            >
               🥈
             </div>
             <div class="font-bold text-white text-xs truncate max-w-full px-1">
@@ -121,11 +131,15 @@ const getRankSymbol = (rank: number) => {
             </div>
           </div>
           <!-- 1st Place -->
-          <div class="bg-[#0D1117] border-2 border-[#F1C40F] rounded-lg p-3.5 text-center flex flex-col items-center justify-between order-0 sm:order-1 -mt-2 shadow-lg shadow-[#F1C40F]/10">
+          <div
+            class="bg-[#0D1117] border-2 border-[#F1C40F] rounded-lg p-3.5 text-center flex flex-col items-center justify-between order-0 sm:order-1 -mt-2 shadow-lg shadow-[#F1C40F]/10"
+          >
             <div class="text-[10px] text-[#F1C40F] uppercase tracking-widest font-black">
               CHAMPION
             </div>
-            <div class="w-10 h-10 rounded-full bg-[#F1C40F]/20 text-[#F1C40F] border-2 border-[#F1C40F] flex items-center justify-center font-black text-lg my-1 crt-glow-amber">
+            <div
+              class="w-10 h-10 rounded-full bg-[#F1C40F]/20 text-[#F1C40F] border-2 border-[#F1C40F] flex items-center justify-center font-black text-lg my-1 crt-glow-amber"
+            >
               🥇
             </div>
             <div class="font-black text-white text-sm truncate max-w-full px-1">
@@ -139,11 +153,15 @@ const getRankSymbol = (rank: number) => {
             </div>
           </div>
           <!-- 3rd Place -->
-          <div class="bg-[#0D1117] border border-[#3FB950]/40 rounded-lg p-3 text-center flex flex-col items-center justify-between order-2">
+          <div
+            class="bg-[#0D1117] border border-[#3FB950]/40 rounded-lg p-3 text-center flex flex-col items-center justify-between order-2"
+          >
             <div class="text-[10px] text-gray-400 uppercase tracking-widest">
               RANK 03
             </div>
-            <div class="w-8 h-8 rounded-full bg-[#3FB950]/20 text-[#3FB950] border border-[#3FB950] flex items-center justify-center font-bold text-sm my-1">
+            <div
+              class="w-8 h-8 rounded-full bg-[#3FB950]/20 text-[#3FB950] border border-[#3FB950] flex items-center justify-center font-bold text-sm my-1"
+            >
               🥉
             </div>
             <div class="font-bold text-white text-xs truncate max-w-full px-1">
@@ -168,7 +186,9 @@ const getRankSymbol = (rank: number) => {
         <div v-else class="overflow-x-auto" data-testid="leaderboard-table">
           <table class="w-full text-left font-mono-crt text-xs border-collapse">
             <thead>
-              <tr class="text-gray-400 border-b border-[#30363D] text-[11px] tracking-wider uppercase">
+              <tr
+                class="text-gray-400 border-b border-[#30363D] text-[11px] tracking-wider uppercase"
+              >
                 <th class="py-2.5 px-3">
                   RANK
                 </th>
@@ -194,10 +214,10 @@ const getRankSymbol = (rank: number) => {
                 v-for="entry in leaderboard"
                 :key="entry.id"
                 class="leaderboard-row border-b border-gray-800/80 transition hover:bg-gray-800/40"
-                :class='{
-                  "bg-[#58A6FF]/15 border-l-4 border-l-[#58A6FF] highlight-current-user":
+                :class="{
+                  'bg-[#58A6FF]/15 border-l-4 border-l-[#58A6FF] highlight-current-user':
                     currentUserId && entry.id === currentUserId,
-                }'
+                }"
                 :data-testid="`leaderboard-row-${entry.id}`"
               >
                 <!-- Rank -->
@@ -226,11 +246,11 @@ const getRankSymbol = (rank: number) => {
                 <!-- Rating -->
                 <td class="py-3 px-3 text-right font-black text-white whitespace-nowrap text-sm">
                   <span
-                    :class='entry.rank === 1
-                      ? "text-[#F1C40F] crt-glow-amber"
+                    :class="entry.rank === 1
+                      ? 'text-[#F1C40F] crt-glow-amber'
                       : entry.rank === 2
-                        ? "text-[#58A6FF]"
-                        : ""'
+                        ? 'text-[#58A6FF]'
+                        : ''"
                   >
                     {{ entry.rating }}
                   </span>
@@ -243,11 +263,11 @@ const getRankSymbol = (rank: number) => {
                 <td class="py-3 px-3 text-right whitespace-nowrap">
                   <span
                     class="font-bold"
-                    :class='entry.winRate >= 60
-                      ? "text-[#3FB950]"
+                    :class="entry.winRate >= 60
+                      ? 'text-[#3FB950]'
                       : entry.winRate <= 40
-                        ? "text-[#E74C3C]"
-                        : "text-gray-300"'
+                        ? 'text-[#E74C3C]'
+                        : 'text-gray-300'"
                   >
                     {{ entry.winRate }}%
                   </span>

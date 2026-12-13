@@ -41,20 +41,24 @@ const getResultBadgeClass = (result: string) => {
   <div
     class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
     data-testid="profile-modal-backdrop"
-    @click.self='emit("close")'
+    @click.self="emit('close')"
   >
-    <div class="w-full max-w-2xl bg-[#161B22] border-2 border-[#30363D] rounded-xl p-6 sm:p-8 shadow-2xl relative overflow-hidden font-sans crt-screen max-h-[90vh] flex flex-col">
+    <div
+      class="w-full max-w-2xl bg-[#161B22] border-2 border-[#30363D] rounded-xl p-6 sm:p-8 shadow-2xl relative overflow-hidden font-sans crt-screen max-h-[90vh] flex flex-col"
+    >
       <!-- Top Terminal Header -->
-      <div class="flex items-center justify-between border-b border-[#30363D] pb-3 mb-6 font-mono-crt text-xs text-gray-400">
+      <div
+        class="flex items-center justify-between border-b border-[#30363D] pb-3 mb-6 font-mono-crt text-xs text-gray-400"
+      >
         <span class="flex items-center gap-2">
           <span class="inline-block w-2 h-2 rounded-full bg-[#58A6FF] animate-pulse"></span>
           OPERATOR DOSSIER // SERVICE RECORD
         </span>
         <button
+          type="button"
           class="text-gray-400 hover:text-white px-2 py-1 bg-gray-800/80 rounded border border-gray-600 transition"
           data-testid="close-profile-btn"
-          type="button"
-          @click='emit("close")'
+          @click="emit('close')"
         >
           ✕ CLOSE
         </button>
@@ -188,11 +192,11 @@ const getResultBadgeClass = (result: string) => {
                 <div class="w-14 text-right">
                   <span
                     class="text-xs font-bold"
-                    :class='match.ratingDiff > 0
-                      ? "text-[#3FB950]"
+                    :class="match.ratingDiff > 0
+                      ? 'text-[#3FB950]'
                       : match.ratingDiff < 0
-                        ? "text-[#E74C3C]"
-                        : "text-gray-400"'
+                        ? 'text-[#E74C3C]'
+                        : 'text-gray-400'"
                   >
                     {{ formatRatingDiff(match.ratingDiff) }}
                   </span>

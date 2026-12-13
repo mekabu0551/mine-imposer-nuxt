@@ -44,10 +44,14 @@ const cancelEdit = () => {
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col justify-between p-6 bg-[#0D1117] crt-screen select-none text-[#F0F6FC] font-sans">
+  <div
+    class="min-h-screen flex flex-col justify-between p-6 bg-[#0D1117] crt-screen select-none text-[#F0F6FC] font-sans"
+  >
     <!-- ヘッダー / タイトル -->
     <header class="text-center py-6 border-b border-[#30363D]">
-      <h1 class="text-3xl md:text-5xl font-extrabold tracking-wider text-[#58A6FF] crt-glow uppercase mb-2">
+      <h1
+        class="text-3xl md:text-5xl font-extrabold tracking-wider text-[#58A6FF] crt-glow uppercase mb-2"
+      >
         Mine Imposer
       </h1>
       <p class="text-xs md:text-sm font-mono-crt text-[#F1C40F] tracking-widest uppercase">
@@ -55,9 +59,13 @@ const cancelEdit = () => {
       </p>
     </header>
     <!-- メインコンテンツ -->
-    <main class="flex-grow flex flex-col md:flex-row justify-center items-stretch gap-8 max-w-5xl mx-auto w-full my-8">
+    <main
+      class="flex-grow flex flex-col md:flex-row justify-center items-stretch gap-8 max-w-5xl mx-auto w-full my-8"
+    >
       <!-- 左パネル: ユーザープロフィール -->
-      <section class="flex-1 bg-[#161B22] border border-[#30363D] rounded-lg p-6 flex flex-col justify-between cell-inset">
+      <section
+        class="flex-1 bg-[#161B22] border border-[#30363D] rounded-lg p-6 flex flex-col justify-between cell-inset"
+      >
         <div>
           <div class="flex items-center justify-between border-b border-[#30363D] pb-4 mb-6">
             <div class="flex items-center gap-3">
@@ -68,11 +76,11 @@ const cancelEdit = () => {
             </div>
             <div class="flex items-center gap-2">
               <button
+                type="button"
                 class="px-2.5 py-1 bg-[#0D1117] hover:bg-[#30363D] border border-[#30363D] hover:border-[#F1C40F] rounded text-xs font-mono-crt text-gray-300 hover:text-[#F1C40F] transition flex items-center gap-1.5"
                 data-testid="open-leaderboard-btn"
                 title="View Global Rankings"
-                type="button"
-                @click='$emit("open-leaderboard")'
+                @click="$emit('open-leaderboard')"
               >
                 <span>
                   RANKINGS
@@ -82,11 +90,11 @@ const cancelEdit = () => {
                 </span>
               </button>
               <button
+                type="button"
                 class="px-2.5 py-1 bg-[#0D1117] hover:bg-[#30363D] border border-[#30363D] hover:border-[#58A6FF] rounded text-xs font-mono-crt text-gray-300 hover:text-[#58A6FF] transition flex items-center gap-1.5"
                 data-testid="open-profile-btn"
                 title="View Service Record"
-                type="button"
-                @click='$emit("open-profile")'
+                @click="$emit('open-profile')"
               >
                 <span>
                   DOSSIER
@@ -104,7 +112,9 @@ const cancelEdit = () => {
             </label>
             <div class="flex items-center gap-3">
               <div v-if="!isEditing" class="flex items-center gap-3 w-full">
-                <span class="text-2xl font-mono-crt font-bold text-[#F0F6FC] tracking-wide truncate">
+                <span
+                  class="text-2xl font-mono-crt font-bold text-[#F0F6FC] tracking-wide truncate"
+                >
                   {{ user.username }}
                 </span>
                 <button
@@ -146,7 +156,9 @@ const cancelEdit = () => {
           <!-- スタッツ情報 -->
           <div class="grid grid-cols-2 gap-4">
             <!-- レート ELO -->
-            <div class="bg-[#0D1117] border border-[#30363D] rounded p-4 flex flex-col items-center justify-center">
+            <div
+              class="bg-[#0D1117] border border-[#30363D] rounded p-4 flex flex-col items-center justify-center"
+            >
               <TrophyIcon class="w-8 h-8 text-[#F1C40F] crt-glow-amber mb-2" />
               <span class="text-xs font-mono-crt text-gray-500 uppercase tracking-widest">
                 ELO Rating
@@ -156,7 +168,9 @@ const cancelEdit = () => {
               </span>
             </div>
             <!-- 勝敗数 -->
-            <div class="bg-[#0D1117] border border-[#30363D] rounded p-4 flex flex-col items-center justify-center">
+            <div
+              class="bg-[#0D1117] border border-[#30363D] rounded p-4 flex flex-col items-center justify-center"
+            >
               <SwordsIcon class="w-8 h-8 text-[#E74C3C] crt-glow-red mb-2" />
               <span class="text-xs font-mono-crt text-gray-500 uppercase tracking-widest">
                 Record
@@ -175,12 +189,16 @@ const cancelEdit = () => {
             </div>
           </div>
         </div>
-        <div class="mt-8 pt-4 border-t border-[#30363D] text-[10px] font-mono-crt text-gray-500 tracking-wider">
+        <div
+          class="mt-8 pt-4 border-t border-[#30363D] text-[10px] font-mono-crt text-gray-500 tracking-wider"
+        >
           SECURE CONNECTION ESTABLISHED. ALL TRANSACTIONS ENCRYPTED.
         </div>
       </section>
       <!-- 右パネル: 対戦モード選択 -->
-      <section class="flex-1 bg-[#161B22] border border-[#30363D] rounded-lg p-6 flex flex-col justify-between cell-inset">
+      <section
+        class="flex-1 bg-[#161B22] border border-[#30363D] rounded-lg p-6 flex flex-col justify-between cell-inset"
+      >
         <div>
           <div class="flex items-center gap-3 border-b border-[#30363D] pb-4 mb-6">
             <ShieldAlertIcon class="w-6 h-6 text-[#F1C40F] crt-glow-amber" />
@@ -198,22 +216,26 @@ const cancelEdit = () => {
             <button
               class="w-full flex items-center justify-between p-4 bg-[#0D1117] hover:bg-[#30363D] border border-[#30363D] hover:border-[#58A6FF] rounded-lg transition duration-300 group text-left cell-outset hover:crt-glow"
               data-testid="random-match-btn"
-              @click='$emit("select-mode", "random")'
+              @click="$emit('select-mode', 'random')"
             >
-              <div class="flex items-center gap-4">
-                <div class="p-3 bg-[#58A6FF]/10 group-hover:bg-[#58A6FF]/20 rounded border border-[#58A6FF]/30 transition duration-300">
+              <span class="flex items-center gap-4">
+                <span
+                  class="p-3 bg-[#58A6FF]/10 group-hover:bg-[#58A6FF]/20 rounded border border-[#58A6FF]/30 transition duration-300"
+                >
                   <SwordsIcon class="w-6 h-6 text-[#58A6FF]" />
-                </div>
-                <div>
-                  <h3 class="text-lg font-bold font-mono-crt text-[#58A6FF] uppercase">
+                </span>
+                <span class="block">
+                  <span class="block text-lg font-bold font-mono-crt text-[#58A6FF] uppercase">
                     Random Match
-                  </h3>
-                  <p class="text-xs text-gray-500 font-sans mt-0.5">
+                  </span>
+                  <span class="block text-xs text-gray-500 font-sans mt-0.5">
                     オンラインの対戦相手と対戦を行います（レート対象）
-                  </p>
-                </div>
-              </div>
-              <span class="text-[#58A6FF] opacity-0 group-hover:opacity-100 transition duration-300 mr-2">
+                  </span>
+                </span>
+              </span>
+              <span
+                class="text-[#58A6FF] opacity-0 group-hover:opacity-100 transition duration-300 mr-2"
+              >
                 ▶
               </span>
             </button>
@@ -221,34 +243,42 @@ const cancelEdit = () => {
             <button
               class="w-full flex items-center justify-between p-4 bg-[#0D1117] hover:bg-[#30363D] border border-[#30363D] hover:border-[#F1C40F] rounded-lg transition duration-300 group text-left cell-outset hover:crt-glow-amber"
               data-testid="private-match-btn"
-              @click='$emit("select-mode", "private")'
+              @click="$emit('select-mode', 'private')"
             >
-              <div class="flex items-center gap-4">
-                <div class="p-3 bg-[#F1C40F]/10 group-hover:bg-[#F1C40F]/20 rounded border border-[#F1C40F]/30 transition duration-300">
+              <span class="flex items-center gap-4">
+                <span
+                  class="p-3 bg-[#F1C40F]/10 group-hover:bg-[#F1C40F]/20 rounded border border-[#F1C40F]/30 transition duration-300"
+                >
                   <LockIcon class="w-6 h-6 text-[#F1C40F]" />
-                </div>
-                <div>
-                  <h3 class="text-lg font-bold font-mono-crt text-[#F1C40F] uppercase">
+                </span>
+                <span class="block">
+                  <span class="block text-lg font-bold font-mono-crt text-[#F1C40F] uppercase">
                     Private Match
-                  </h3>
-                  <p class="text-xs text-gray-500 font-sans mt-0.5">
+                  </span>
+                  <span class="block text-xs text-gray-500 font-sans mt-0.5">
                     合言葉を指定して特定のプレイヤーと対戦します
-                  </p>
-                </div>
-              </div>
-              <span class="text-[#F1C40F] opacity-0 group-hover:opacity-100 transition duration-300 mr-2">
+                  </span>
+                </span>
+              </span>
+              <span
+                class="text-[#F1C40F] opacity-0 group-hover:opacity-100 transition duration-300 mr-2"
+              >
                 ▶
               </span>
             </button>
           </div>
         </div>
-        <div class="mt-8 pt-4 border-t border-[#30363D] text-[10px] font-mono-crt text-gray-500 tracking-wider">
+        <div
+          class="mt-8 pt-4 border-t border-[#30363D] text-[10px] font-mono-crt text-gray-500 tracking-wider"
+        >
           SYSTEM CLASSIFICATION: CLASS 3 TACTICAL TERMINAL.
         </div>
       </section>
     </main>
     <!-- フッター -->
-    <footer class="text-center py-4 border-t border-[#30363D] text-xs font-mono-crt text-gray-600 tracking-wide">
+    <footer
+      class="text-center py-4 border-t border-[#30363D] text-xs font-mono-crt text-gray-600 tracking-wide"
+    >
       &copy; 2026 MINE IMPOSER INTERACTIVE SYSTEM. ALL RIGHTS RESERVED.
     </footer>
   </div>

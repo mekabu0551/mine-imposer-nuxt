@@ -157,7 +157,7 @@ const getNeighborColorClass = (count: number) => {
           </div>
           <div class="flex items-center gap-3">
             <div class="flex items-center gap-1 text-[#E74C3C]">
-              <span v-for="i in 3" :key='"p1-life-" + i' class="text-sm">
+              <span v-for="i in 3" :key="'p1-life-' + i" class="text-sm">
                 {{ i <= player1.lives ? "❤️" : "🖤" }}
               </span>
             </div>
@@ -179,14 +179,14 @@ const getNeighborColorClass = (count: number) => {
           </div>
           <!-- 10秒 権威タイマー -->
           <div
-            v-if='gameState.status === "playing"'
+            v-if="gameState.status === 'playing'"
             class="flex items-center gap-1.5 font-mono-crt text-xs font-bold tracking-wider px-2 py-0.5 rounded border transition-colors duration-200"
             data-testid="turn-timer"
-            :class='[
+            :class="[
               isWarning
-                ? "timer-warning text-[#E74C3C] border-[#E74C3C]/60 bg-[#E74C3C]/10 animate-pulse crt-glow"
-                : "text-[#58A6FF] border-[#58A6FF]/40 bg-[#58A6FF]/10",
-            ]'
+                ? 'timer-warning text-[#E74C3C] border-[#E74C3C]/60 bg-[#E74C3C]/10 animate-pulse crt-glow'
+                : 'text-[#58A6FF] border-[#58A6FF]/40 bg-[#58A6FF]/10',
+            ]"
           >
             <span class="text-[10px] text-gray-400">
               TIME:
@@ -217,7 +217,7 @@ const getNeighborColorClass = (count: number) => {
               </span>
             </span>
             <div class="flex items-center gap-1 text-[#E74C3C]">
-              <span v-for="i in 3" :key='"p2-life-" + i' class="text-sm">
+              <span v-for="i in 3" :key="'p2-life-' + i" class="text-sm">
                 {{ i <= player2.lives ? "❤️" : "🖤" }}
               </span>
             </div>
@@ -226,16 +226,18 @@ const getNeighborColorClass = (count: number) => {
       </div>
     </header>
     <!-- 16x16 盤面グリッド -->
-    <main class="bg-[#161B22] border-2 border-[#30363D] p-3 rounded-lg shadow-2xl cell-inset select-none">
+    <main
+      class="bg-[#161B22] border-2 border-[#30363D] p-3 rounded-lg shadow-2xl cell-inset select-none"
+    >
       <div class="grid grid-cols-16 gap-[2px] bg-[#0D1117] p-1 border border-[#30363D]/50 rounded">
         <button
           v-for="cell in flatCells"
-          :key='"cell-" + cell.row + "-" + cell.col'
-          class="w-7 h-7 md:w-8 md:h-8 flex items-center justify-center font-mono-crt text-xs md:text-sm font-bold transition-all duration-100 rounded-[2px]"
+          :key="'cell-' + cell.row + '-' + cell.col"
           type="button"
+          class="w-7 h-7 md:w-8 md:h-8 flex items-center justify-center font-mono-crt text-xs md:text-sm font-bold transition-all duration-100 rounded-[2px]"
           :class="getCellClasses(cell)"
-          :data-testid='"cell-" + cell.row + "-" + cell.col'
-          :disabled='cell.isOpen || gameState.status !== "playing"'
+          :data-testid="'cell-' + cell.row + '-' + cell.col"
+          :disabled="cell.isOpen || gameState.status !== 'playing'"
           @click="handleCellClick(cell.row, cell.col)"
           @contextmenu.prevent="handleCellContextMenu(cell.row, cell.col)"
         >
@@ -261,7 +263,9 @@ const getNeighborColorClass = (count: number) => {
       </div>
     </main>
     <!-- 下部 操作ガイド -->
-    <footer class="mt-3 text-[11px] font-mono-crt text-gray-500 tracking-wider flex items-center gap-6">
+    <footer
+      class="mt-3 text-[11px] font-mono-crt text-gray-500 tracking-wider flex items-center gap-6"
+    >
       <span>
         [L-CLICK]: OPEN MINE CELL
       </span>

@@ -50,10 +50,10 @@ const handleSubmit = () => {
           </h2>
         </div>
         <button
+          type="button"
           class="text-gray-400 hover:text-white transition"
           data-testid="close-private-modal-x"
-          type="button"
-          @click='$emit("close")'
+          @click="$emit('close')"
         >
           <XIcon class="w-5 h-5" />
         </button>
@@ -80,10 +80,10 @@ const handleSubmit = () => {
             @keyup.enter="handleSubmit"
           />
           <button
+            type="button"
             class="p-2.5 bg-[#0D1117] hover:bg-[#30363D] border border-[#30363D] hover:border-[#F1C40F] rounded text-gray-300 hover:text-[#F1C40F] transition"
             data-testid="generate-passphrase-btn"
             title="ランダムな合言葉を生成"
-            type="button"
             @click="generatePassphrase"
           >
             <DicesIcon class="w-4 h-4" />
@@ -104,17 +104,17 @@ const handleSubmit = () => {
       <!-- アクションボタン -->
       <div class="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-[#30363D]">
         <button
+          type="button"
           class="px-4 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded text-xs font-mono-crt text-gray-300 transition"
           data-testid="cancel-private-modal-btn"
-          type="button"
-          @click='$emit("close")'
+          @click="$emit('close')"
         >
           CANCEL
         </button>
         <button
+          type="button"
           class="px-5 py-2 bg-[#F1C40F]/20 hover:bg-[#F1C40F]/30 border border-[#F1C40F] rounded text-xs font-mono-crt font-bold text-[#F1C40F] transition crt-glow-amber"
           data-testid="join-private-room-btn"
-          type="button"
           @click="handleSubmit"
         >
           部屋を作る / 参加する

@@ -29,7 +29,10 @@ export class MineImposerGame {
     }
 
     const url = new URL(request.url);
-    if (url.pathname.includes("/private-") || url.searchParams.get("roomId")?.startsWith("private-")) {
+    if (
+      url.pathname.includes("/private-") ||
+      url.searchParams.get("roomId")?.startsWith("private-")
+    ) {
       this.isRanked = false;
     }
 

@@ -18,10 +18,10 @@
     "fmt:check": "vize fmt --check"
   },
   "dependencies": {
-    "@lucide/vue": "^1.23.0",
-    "nuxt": "^4.4.8",
-    "vue": "^3.5.38",
-    "vue-router": "^5.1.0"
+    "@lucide/vue": "^1.90.0",
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.47",
+    "vue-router": "^5.7.1"
   },
   "devEngines": {
     "packageManager": {
@@ -31,16 +31,16 @@
     }
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20260926.1",
-    "@nuxt/test-utils": "^4.0.3",
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "@nuxt/test-utils": "^4.5.0",
     "@nuxtjs/tailwindcss": "^6.14.0",
-    "@playwright/test": "^1.64.1",
-    "@vizejs/musea-mcp-server": "^0.243.0",
-    "@vizejs/nuxt": "^0.263.0",
-    "@vue/test-utils": "^2.4.11",
-    "happy-dom": "^20.10.6",
-    "vitest": "^4.1.9",
-    "vize": "^0.263.0",
-    "wrangler": "^4.141.0"
+    "@playwright/test": "^1.66.0",
+    "@vizejs/musea-mcp-server": "^0.884.0",
+    "@vizejs/nuxt": "^0.884.0",
+    "@vue/test-utils": "^2.6.0",
+    "happy-dom": "^21.0.4",
+    "vitest": "^5.1.2",
+    "vize": "^0.884.0",
+    "wrangler": "^4.173.1"
   }
 }

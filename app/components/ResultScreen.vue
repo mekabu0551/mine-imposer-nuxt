@@ -94,11 +94,17 @@ const ratingDiffColor = computed(() => {
 
 <template>
   <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-    <div class="w-full max-w-lg bg-[#161B22] border-2 border-[#30363D] rounded-xl p-6 sm:p-8 shadow-2xl relative overflow-hidden font-sans crt-screen">
+    <div
+      class="w-full max-w-lg bg-[#161B22] border-2 border-[#30363D] rounded-xl p-6 sm:p-8 shadow-2xl relative overflow-hidden font-sans crt-screen"
+    >
       <!-- Background tactical scan lines effect -->
-      <div class="absolute inset-0 pointer-events-none opacity-20 bg-[radial-gradient(#58A6FF_1px,transparent_1px)] [background-size:16px_16px]"></div>
+      <div
+        class="absolute inset-0 pointer-events-none opacity-20 bg-[radial-gradient(#58A6FF_1px,transparent_1px)] [background-size:16px_16px]"
+      ></div>
       <!-- Top Terminal Header -->
-      <div class="flex items-center justify-between border-b border-[#30363D] pb-3 mb-6 font-mono-crt text-xs text-gray-400">
+      <div
+        class="flex items-center justify-between border-b border-[#30363D] pb-3 mb-6 font-mono-crt text-xs text-gray-400"
+      >
         <span class="flex items-center gap-2">
           <span class="inline-block w-2 h-2 rounded-full bg-[#58A6FF] animate-pulse"></span>
           MISSION REPORT // SUMMARY
@@ -124,7 +130,9 @@ const ratingDiffColor = computed(() => {
       <div class="grid grid-cols-2 gap-4 my-6 font-mono-crt">
         <!-- Player Stats Card -->
         <div class="bg-black/40 border border-[#30363D] rounded-lg p-4 text-center relative">
-          <span class="absolute top-2 left-2 text-[10px] text-[#58A6FF] px-1.5 py-0.5 rounded bg-[#58A6FF]/10 border border-[#58A6FF]/20">
+          <span
+            class="absolute top-2 left-2 text-[10px] text-[#58A6FF] px-1.5 py-0.5 rounded bg-[#58A6FF]/10 border border-[#58A6FF]/20"
+          >
             YOU
           </span>
           <div class="text-sm font-bold text-gray-200 mt-2 truncate">
@@ -145,7 +153,9 @@ const ratingDiffColor = computed(() => {
         </div>
         <!-- Opponent Stats Card -->
         <div class="bg-black/40 border border-[#30363D] rounded-lg p-4 text-center relative">
-          <span class="absolute top-2 left-2 text-[10px] text-gray-400 px-1.5 py-0.5 rounded bg-gray-800 border border-gray-700">
+          <span
+            class="absolute top-2 left-2 text-[10px] text-gray-400 px-1.5 py-0.5 rounded bg-gray-800 border border-gray-700"
+          >
             RIVAL
           </span>
           <div class="text-sm font-bold text-gray-200 mt-2 truncate">
@@ -198,26 +208,26 @@ const ratingDiffColor = computed(() => {
       <!-- Action Buttons -->
       <div class="flex flex-col sm:flex-row gap-3 font-mono-crt">
         <button
+          type="button"
           class="flex-1 py-3 px-4 bg-[#238636] hover:bg-[#2ea043] text-white font-bold rounded-lg text-sm transition-all duration-200 shadow-lg shadow-[#238636]/20 active:scale-[0.98] border border-[#3fb950]/50"
           data-testid="rematch-btn"
-          type="button"
-          @click='emit("rematch")'
+          @click="emit('rematch')"
         >
           RE-ENGAGE (REMATCH)
         </button>
         <button
+          type="button"
           class="py-3 px-4 bg-[#1f242c] hover:bg-[#282f3a] text-gray-300 hover:text-white font-bold rounded-lg text-sm transition-all duration-200 border border-[#30363D]"
           data-testid="view-profile-btn"
-          type="button"
-          @click='emit("view-profile")'
+          @click="emit('view-profile')"
         >
           DOSSIER
         </button>
         <button
+          type="button"
           class="py-3 px-4 bg-[#0d1117] hover:bg-[#161b22] text-gray-400 hover:text-gray-200 font-bold rounded-lg text-sm transition-all duration-200 border border-[#30363D]"
           data-testid="result-home-btn"
-          type="button"
-          @click='emit("home")'
+          @click="emit('home')"
         >
           TERMINAL
         </button>
