@@ -171,19 +171,24 @@ export function useSound() {
       } catch {
         // ignore
       }
+      activeBgmAudio = null;
+      activeBgmTrack = null;
+    }
+
+    if (isMuted.value) {
+      return;
     }
 
     const AudioCtor = (globalThis as any).Audio;
     const audio: HTMLAudioElement = new AudioCtor(BGM_TRACK_URLS[track]);
     audio.loop = true;
     audio.volume = BGM_VOLUME;
+    audio.preload = "none";
 
     activeBgmAudio = audio;
     activeBgmTrack = track;
 
-    if (!isMuted.value) {
-      startActiveBgm();
-    }
+    startActiveBgm();
   };
 
   const stopBgm = () => {

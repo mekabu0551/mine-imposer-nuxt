@@ -176,6 +176,7 @@ describe("useSound composable", () => {
       src: string;
       loop = false;
       volume = 1;
+      preload = "auto";
       currentTime = 0;
       paused = true;
       play = vi.fn(() => {
@@ -237,6 +238,21 @@ describe("useSound composable", () => {
 
       expect(MockAudio.instances[0].pause).toHaveBeenCalledTimes(1);
       expect(currentBgm.value).toBeNull();
+    });
+
+    it("does not instantiate Audio while muted and starts BGM once unmuted", () => {
+      const { toggleMute, playBgm, currentBgm } = useSound();
+      toggleMute();
+
+      playBgm("home");
+      expect(currentBgm.value).toBe("home");
+      expect(MockAudio.instances).toHaveLength(0);
+
+      toggleMute();
+      expect(MockAudio.instances).toHaveLength(1);
+      expect(MockAudio.instances[0].src).toBe("/audio/Ten_Seconds_Left.mp3");
+      expect(MockAudio.instances[0].preload).toBe("none");
+      expect(MockAudio.instances[0].play).toHaveBeenCalledTimes(1);
     });
   });
 });

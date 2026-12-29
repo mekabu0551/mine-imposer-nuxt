@@ -5,7 +5,7 @@ test.describe("CPU Match (VS AI) E2E", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.waitForLoadState("networkidle");
+    await page.locator('html[data-hydrated="true"]').waitFor();
 
     // CPU Match ボタンをクリックして難易度モーダルを開く
     await page.getByTestId("cpu-match-btn").click();

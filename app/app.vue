@@ -115,6 +115,7 @@ watch([currentPage, isPlaying], ([page, playing]) => {
 });
 
 onMounted(() => {
+  document.documentElement.dataset.hydrated = "true";
   fetchStats();
   playBgm("home");
 });

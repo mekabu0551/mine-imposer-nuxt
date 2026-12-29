@@ -124,7 +124,7 @@ test.describe("Tactical Gameplay & Board Interaction", () => {
     });
 
     await page.goto("/");
-    await page.waitForLoadState("networkidle");
+    await page.locator('html[data-hydrated="true"]').waitFor();
 
     // ランダムマッチをクリックして対戦開始
     await page.getByTestId("random-match-btn").click();

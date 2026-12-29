@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test.describe("Home Screen (Operator Profile & Mode Selection)", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
-    await page.waitForLoadState("networkidle");
+    await page.locator('html[data-hydrated="true"]').waitFor();
   });
 
   test("should display terminal header and branding", async ({ page }) => {

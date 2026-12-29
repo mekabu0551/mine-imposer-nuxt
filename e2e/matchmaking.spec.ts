@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test.describe("Matchmaking Protocol Navigation", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
-    await page.waitForLoadState("networkidle");
+    await page.locator('html[data-hydrated="true"]').waitFor();
   });
 
   test("should navigate to random match waiting protocol, show timer, and return", async ({
