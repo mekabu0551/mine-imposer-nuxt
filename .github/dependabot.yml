@@ -1,0 +1,81 @@
+version: 2
+updates:
+  # npm (pnpm) 依存関係
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Tokyo"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    # ゼロデイ・サプライチェーン攻撃対策:
+    # 新規リリース直後の侵害・改ざんパッケージの多くは数日以内に発覚・削除されるため、
+    # 通常更新は最低7日（メジャー更新は14日）待機させる。
+    # ※ 既知の脆弱性に対するセキュリティ更新は cooldown を自動バイパスし即時作成される。
+    cooldown:
+      default-days: 7
+      semver-patch-days: 7
+      semver-minor-days: 7
+      semver-major-days: 14
+    # 対応負担を抑えるためのグルーピング:
+    # minor/patch 更新は本番・開発それぞれ1本のPRに集約し、
+    # 破壊的変更を含む major 更新のみ個別PRで安全に確認できるようにする。
+    groups:
+      production-minor-and-patch:
+        dependency-type: "production"
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      development-minor-and-patch:
+        dependency-type: "development"
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Tokyo"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  # Terraform (Cloudflare Provider)
+  - package-ecosystem: "terraform"
+    directory: "/terraform"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Tokyo"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      terraform-providers:
+        patterns:
+          - "*"
