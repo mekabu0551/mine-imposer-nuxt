@@ -23,7 +23,7 @@ export class MineImposerGame {
   private sessions: Map<WebSocket, SessionMeta> = new Map();
   private joinedPlayers: { id: string; name: string }[] = [];
   private game: Game | null = null;
-  private turnStartTime: number = Date.now();
+  private turnStartTime: number = 0;
   private turnTimer: any = null;
   private matchId: string = "match_" + Math.random().toString(36).substring(2, 10);
   private isPersisted: boolean = false;
@@ -154,9 +154,8 @@ export class MineImposerGame {
     if (this.joinedPlayers.length === 2 && !this.game) {
       const [p1, p2] = this.joinedPlayers;
       this.game = new Game(p1.id, p1.name, p2.id, p2.name, 40);
-      this.turnStartTime = Date.now();
+      this.turnStartTime = 0;
       this.broadcastState();
-      this.startTurnTimer();
     } else if (this.game) {
       // 既にゲーム開始済み（再接続含む）
       this.sendStateToSession(ws, meta);
@@ -203,16 +202,23 @@ export class MineImposerGame {
       );
       return;
     }
-    const prevTurnPlayerId = this.game.getState().currentTurnPlayerId;
-    this.game.openCell(meta.playerId, row, col as number);
+    const prevState = this.game.getState();
+    const prevTurnPlayerId = prevState.currentTurnPlayerId;
+    const prevTurnStartedAt = prevState.turnStartedAt;
+    const now = Date.now();
+    const result = this.game.openCell(meta.playerId, row, col as number, now);
+    if (!result.success) return;
     const nextState = this.game.getState();
     this.broadcastState();
 
     if (nextState.status === "finished") {
       await this.checkGameFinish();
-    } else if (nextState.currentTurnPlayerId !== prevTurnPlayerId) {
-      // 爆弾被弾等でターンが切り替わった場合のみ 10 秒タイマーをリセット
-      this.turnStartTime = Date.now();
+    } else if (
+      nextState.currentTurnPlayerId !== prevTurnPlayerId ||
+      (prevTurnStartedAt === 0 && nextState.turnStartedAt > 0)
+    ) {
+      // 1ターン目初手開封でのタイマー開始、または爆弾被弾等でターンが切り替わった場合に 10 秒タイマーを開始・リセット
+      this.turnStartTime = nextState.turnStartedAt;
       this.startTurnTimer();
     }
   }
@@ -234,12 +240,13 @@ export class MineImposerGame {
   private async handleCommit(ws: WebSocket, meta: SessionMeta, actions: any[]) {
     if (!this.game || !meta.playerId) return;
 
+    const effectiveTurnStartTime = this.turnStartTime || Date.now();
     const result = this.game.applyCommit(
       {
         playerId: meta.playerId,
         actions: actions || [],
       },
-      this.turnStartTime,
+      effectiveTurnStartTime,
     );
 
     if (!result.success) {

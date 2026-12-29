@@ -240,6 +240,43 @@ describe("MineImposerGame Durable Object", () => {
       vi.useRealTimers();
     });
 
+    it("should pause turn timer until the first cell is opened on turn 1", async () => {
+      const [clientWs1, serverWs1] = createMockWebSocketPair();
+      const [clientWs2, serverWs2] = createMockWebSocketPair();
+
+      gameServer.handleSession(serverWs1 as any);
+      gameServer.handleSession(serverWs2 as any);
+
+      clientWs1.send(JSON.stringify({ type: "join", playerId: "p1", playerName: "Alice" }));
+      clientWs2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
+
+      // 開始直後はタイマー停止 (turnStartedAt === 0)
+      const initialMsg = serverWs1.getLastMessage();
+      expect(initialMsg.state.currentTurnPlayerId).toBe("p1");
+      expect(initialMsg.state.turnStartedAt).toBe(0);
+
+      // 30秒経過してもタイムアウトせず、フラッグ設置だけでも開始しない
+      vi.advanceTimersByTime(30000);
+      expect(serverWs1.getLastMessage().state.currentTurnPlayerId).toBe("p1");
+      expect(serverWs1.getLastMessage().state.players[0].lives).toBe(3);
+
+      clientWs1.send(JSON.stringify({ type: "flag", row: 1, col: 1 }));
+      vi.advanceTimersByTime(15000);
+      expect(serverWs1.getLastMessage().state.currentTurnPlayerId).toBe("p1");
+      expect(serverWs1.getLastMessage().state.turnStartedAt).toBe(0);
+
+      // 最初のマスを開けるとタイマーが開始される
+      clientWs1.send(JSON.stringify({ type: "open", row: 0, col: 0 }));
+      const afterOpenMsg = serverWs1.getLastMessage();
+      expect(afterOpenMsg.state.turnStartedAt).toBeGreaterThan(0);
+
+      // 開封から10秒後にノーペナルティで p2 へ交代
+      vi.advanceTimersByTime(10000);
+      const switchedMsg = serverWs1.getLastMessage();
+      expect(switchedMsg.state.currentTurnPlayerId).toBe("p2");
+      expect(switchedMsg.state.players[0].lives).toBe(3);
+    });
+
     it("should automatically timeout turn after 10 seconds, deduct life, and switch turn", async () => {
       const [clientWs1, serverWs1] = createMockWebSocketPair();
       const [clientWs2, serverWs2] = createMockWebSocketPair();
@@ -250,33 +287,36 @@ describe("MineImposerGame Durable Object", () => {
       clientWs1.send(JSON.stringify({ type: "join", playerId: "p1", playerName: "Alice" }));
       clientWs2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
 
-      // ゲーム開始直後は p1 のターン、ライフ3
-      const initialMsg = serverWs1.getLastMessage();
-      expect(initialMsg.state.currentTurnPlayerId).toBe("p1");
-      expect(initialMsg.state.players[0].lives).toBe(3);
-
-      // 10秒タイマーを経過させる
+      // 1ターン目最初のマスを開けてタイマーを開始し、10秒経過で p2 ターンへ移行
+      clientWs1.send(JSON.stringify({ type: "open", row: 0, col: 0 }));
       vi.advanceTimersByTime(10000);
 
-      // p1 がタイムアウトし、p1のライフが2になり、手番がp2に強制交代したステートがブロードキャストされること
+      const p2TurnMsg = serverWs1.getLastMessage();
+      expect(p2TurnMsg.state.currentTurnPlayerId).toBe("p2");
+      expect(p2TurnMsg.state.players[0].lives).toBe(3);
+      expect(p2TurnMsg.state.players[1].lives).toBe(3);
+
+      // p2 が開封せず 10 秒経過 -> p2 のライフが 2 になり、手番が p1 に強制交代
+      vi.advanceTimersByTime(10000);
+
       const timeoutMsgP1 = serverWs1.getLastMessage();
       expect(timeoutMsgP1.type).toBe("state");
-      expect(timeoutMsgP1.state.currentTurnPlayerId).toBe("p2");
-      expect(timeoutMsgP1.state.players[0].lives).toBe(2);
+      expect(timeoutMsgP1.state.currentTurnPlayerId).toBe("p1");
+      expect(timeoutMsgP1.state.players[1].lives).toBe(2);
 
       const timeoutMsgP2 = serverWs2.getLastMessage();
-      expect(timeoutMsgP2.state.currentTurnPlayerId).toBe("p2");
-      expect(timeoutMsgP2.state.players[0].lives).toBe(2);
+      expect(timeoutMsgP2.state.currentTurnPlayerId).toBe("p1");
+      expect(timeoutMsgP2.state.players[1].lives).toBe(2);
 
-      // さらに10秒経過させると、次は p2 がタイムアウトし、p2のライフが2になり、手番がp1に戻ること
+      // さらに p1 が開封せず 10 秒経過 -> p1 のライフが 2 になり、手番が p2 に戻ること
       vi.advanceTimersByTime(10000);
 
       const secondTimeoutMsg = serverWs1.getLastMessage();
-      expect(secondTimeoutMsg.state.currentTurnPlayerId).toBe("p1");
-      expect(secondTimeoutMsg.state.players[1].lives).toBe(2);
+      expect(secondTimeoutMsg.state.currentTurnPlayerId).toBe("p2");
+      expect(secondTimeoutMsg.state.players[0].lives).toBe(2);
     });
 
-    it("should reset 10-second timer when a player takes an action before timeout", async () => {
+    it("should start 10-second timer on first open and enforce timeout on subsequent turns", async () => {
       const [clientWs1, serverWs1] = createMockWebSocketPair();
       const [clientWs2, serverWs2] = createMockWebSocketPair();
 
@@ -286,31 +326,24 @@ describe("MineImposerGame Durable Object", () => {
       clientWs1.send(JSON.stringify({ type: "join", playerId: "p1", playerName: "Alice" }));
       clientWs2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
 
-      // 7秒経過
+      // 最初のマスを開ける前は 7 秒経過してもタイマーは開始していない
       vi.advanceTimersByTime(7000);
+      expect(serverWs1.getLastMessage().state.turnStartedAt).toBe(0);
 
-      // p1 がアクションを実行 (確実に安全なマスを開ける)
-      const internalBoard = (gameServer as any).game.board;
-      let targetRow = 0;
-      let targetCol = 0;
-      for (let r = 0; r < 16; r++) {
-        for (let c = 0; c < 16; c++) {
-          if (!internalBoard[r][c].isBomb) {
-            targetRow = r;
-            targetCol = c;
-            break;
-          }
-        }
-        if (!internalBoard[targetRow][targetCol].isBomb) break;
-      }
-      clientWs1.send(JSON.stringify({ type: "open", row: targetRow, col: targetCol }));
+      // p1 が最初のマスを開ける (初手安全保証 + タイマー開始)
+      clientWs1.send(JSON.stringify({ type: "open", row: 0, col: 0 }));
 
-      // 安全マスを開けてもターンは継続し、ライフは3のまま
+      // 安全マスを開けてもターンは継続し、ライフは3のまま、ここから 10 秒計測開始
       const actionMsg = serverWs1.getLastMessage();
       expect(actionMsg.state.currentTurnPlayerId).toBe("p1");
       expect(actionMsg.state.players[0].lives).toBe(3);
+      expect(actionMsg.state.turnStartedAt).toBeGreaterThan(0);
 
-      // 残り3秒経過（合計10秒） -> 1回以上開封済みなのでノーペナルティで p2 へターン交代
+      // 開封から 7 秒経過 -> まだ p1 のターン
+      vi.advanceTimersByTime(7000);
+      expect(serverWs1.getLastMessage().state.currentTurnPlayerId).toBe("p1");
+
+      // 残り 3 秒経過（開封から合計 10 秒） -> 1回以上開封済みなのでノーペナルティで p2 へターン交代
       vi.advanceTimersByTime(3000);
       const switchedMsg = serverWs1.getLastMessage();
       expect(switchedMsg.state.currentTurnPlayerId).toBe("p2");
@@ -339,21 +372,25 @@ describe("MineImposerGame Durable Object", () => {
       clientWs1.send(JSON.stringify({ type: "join", playerId: "p1", playerName: "Alice" }));
       clientWs2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
 
-      // p1 をタイムアウトでライフ0にする（3回タイムアウトさせる）
-      // p1: 10s (lives: 2, turn p2)
-      vi.advanceTimersByTime(10000);
+      // 1ターン目最初のマスを開けてタイマーを開始
+      clientWs1.send(JSON.stringify({ type: "open", row: 0, col: 0 }));
+      vi.advanceTimersByTime(10000); // p1 開封済み -> lives: 3, turn p2
+
+      // p2 をタイムアウトでライフ 0 にする（3回タイムアウトさせる）
       // p2: 10s (lives: 2, turn p1)
       vi.advanceTimersByTime(10000);
-      // p1: 10s (lives: 1, turn p2)
+      // p1: 10s (lives: 2, turn p2)
       vi.advanceTimersByTime(10000);
       // p2: 10s (lives: 1, turn p1)
       vi.advanceTimersByTime(10000);
-      // p1: 10s (lives: 0, finished, winner p2)
+      // p1: 10s (lives: 1, turn p2)
+      vi.advanceTimersByTime(10000);
+      // p2: 10s (lives: 0, finished, winner p1)
       vi.advanceTimersByTime(10000);
 
       const finishedMsg = serverWs1.getLastMessage();
       expect(finishedMsg.state.status).toBe("finished");
-      expect(finishedMsg.state.winnerId).toBe("p2");
+      expect(finishedMsg.state.winnerId).toBe("p1");
 
       const sentCount = serverWs1.sentMessages.length;
       // さらに時間が経過しても何もメッセージが送信されない（タイマーが止まっている）
@@ -473,9 +510,13 @@ describe("MineImposerGame Durable Object", () => {
       clientWs1.send(JSON.stringify({ type: "join", playerId: "p1", playerName: "Alice" }));
       clientWs2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
 
-      // p1 をタイムアウトでノックアウト敗北させる
+      // 1ターン目最初のマスを開けてタイマーを開始し、p2 のターンへ進める
+      clientWs1.send(JSON.stringify({ type: "open", row: 0, col: 0 }));
+      vi.advanceTimersByTime(10000);
+
+      // p2 をタイムアウトでノックアウト敗北させる
       const game = gameServer.getGame()!;
-      game.getState().players[0].lives = 1;
+      game.getState().players[1].lives = 1;
 
       vi.advanceTimersByTime(10000);
       await flushPromises();
@@ -484,12 +525,12 @@ describe("MineImposerGame Durable Object", () => {
       const batchQueries = savedBatches[0];
       const matchInsert = batchQueries.find((q: any) => q.sql.includes("INSERT INTO matches"));
       expect(matchInsert).toBeDefined();
-      expect(matchInsert.params[1]).toBe("p2");
+      expect(matchInsert.params[1]).toBe("p1");
       expect(matchInsert.params[3]).toBe("timeout");
 
       const lastMsg = serverWs1.getLastMessage();
       expect(lastMsg.state.status).toBe("finished");
-      expect(lastMsg.state.winnerId).toBe("p2");
+      expect(lastMsg.state.winnerId).toBe("p1");
       expect(lastMsg.state.endReason).toBe("timeout");
 
       vi.useRealTimers();
@@ -589,9 +630,11 @@ describe("MineImposerGame Durable Object", () => {
       c1.send(JSON.stringify({ type: "join", playerId: "p1", playerName: "Alice" }));
       c2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
 
-      // Force game finish via knockout
+      // Force game finish via knockout (open first cell to activate timer, then timeout p2)
       const game = gameServer.getGame()!;
-      game.getState().players[0].lives = 1;
+      game.openCell("p1", 0, 0);
+      game.handleTimeout();
+      game.getState().players[1].lives = 1;
       game.handleTimeout();
       await flushPromises();
 

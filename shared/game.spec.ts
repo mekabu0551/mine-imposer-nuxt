@@ -34,9 +34,9 @@ describe("Game core logic", () => {
     expect(state.players[1].lives).toBe(3);
     expect(state.players[1].score).toBe(0);
 
-    // ターン確認
+    // ターン確認（1ターン目の最初のマスを開けるまでタイマーは停止）
     expect(state.currentTurnPlayerId).toBe(p1Id);
-    expect(state.turnStartedAt).toBeDefined();
+    expect(state.turnStartedAt).toBe(0);
     expect(state.turnDurationMs).toBe(10000);
   });
 
@@ -422,48 +422,76 @@ describe("Game core logic", () => {
   });
 
   describe("Timeout handling and turn transitions", () => {
-    it("should deduct life and switch turn on timeout", () => {
-      const initialTurnStart = game.getState().turnStartedAt;
-      const timeoutTime = initialTurnStart + 10000;
+    it("should keep turnStartedAt at 0 and ignore timeout until the first cell is opened", () => {
+      expect(game.getState().turnStartedAt).toBe(0);
 
+      // フラッグ設置のみではタイマーは開始しない
+      game.toggleFlag(p1Id, 0, 0);
+      expect(game.getState().turnStartedAt).toBe(0);
+
+      // 最初のマスを開ける前はタイムアウトしてもペナルティもターン交代も発生しない
+      const ignored = game.handleTimeout(20000);
+      expect(ignored.knockout).toBe(false);
+      expect(ignored.winnerId).toBeNull();
+      expect(game.getState().players[0].lives).toBe(3);
+      expect(game.getState().currentTurnPlayerId).toBe(p1Id);
+      expect(game.getState().turnStartedAt).toBe(0);
+
+      // 1ターン目最初のマスを開けた瞬間にタイマーが開始される
+      const firstOpenTime = 30000;
+      const openResult = game.openCell(p1Id, 0, 0, firstOpenTime);
+      expect(openResult.success).toBe(true);
+      expect(game.getState().turnStartedAt).toBe(firstOpenTime);
+    });
+
+    it("should deduct life and switch turn on timeout", () => {
+      // 1ターン目最初のマスを開けてタイマーを開始し、ノーペナルティで p2 のターンへ移行
+      game.openCell(p1Id, 0, 0, 1000);
+      game.handleTimeout(11000);
+
+      const timeoutTime = 21000;
       const result = game.handleTimeout(timeoutTime);
       expect(result.knockout).toBe(false);
       expect(result.winnerId).toBeNull();
 
       const state = game.getState();
-      // p1の手番だったためp1のライフが1減る
-      expect(state.players[0].lives).toBe(2);
-      // p2の手番に強制交代する
-      expect(state.currentTurnPlayerId).toBe(p2Id);
+      // p2 の手番で未開放タイムアウトしたため p2 のライフが 1 減る
+      expect(state.players[1].lives).toBe(2);
+      // p1 の手番に強制交代する
+      expect(state.currentTurnPlayerId).toBe(p1Id);
       // タイマー開始時刻が更新される
       expect(state.turnStartedAt).toBe(timeoutTime);
     });
 
     it("should result in knockout defeat when player loses all lives by timeout", () => {
-      // p1が2回タイムアウトでライフ1にする
-      game.handleTimeout(); // p1 timeout -> lives 2, turn p2
-      game.handleTimeout(); // p2 timeout -> lives 2, turn p1
-      game.handleTimeout(); // p1 timeout -> lives 1, turn p2
-      game.handleTimeout(); // p2 timeout -> lives 1, turn p1
+      // 1ターン目最初のマスを開けてタイマーを開始
+      game.openCell(p1Id, 0, 0);
+      game.handleTimeout(); // p1 開封済み -> lives 3, turn p2
 
-      // p1が3回目のタイムアウト -> ライフ0でノックアウト
+      // p2 と p1 が交互にタイムアウト
+      game.handleTimeout(); // p2 timeout -> lives 2, turn p1
+      game.handleTimeout(); // p1 timeout -> lives 2, turn p2
+      game.handleTimeout(); // p2 timeout -> lives 1, turn p1
+      game.handleTimeout(); // p1 timeout -> lives 1, turn p2
+
+      // p2 が 3 回目のタイムアウト -> ライフ 0 でノックアウト
       const result = game.handleTimeout();
       expect(result.knockout).toBe(true);
-      expect(result.winnerId).toBe(p2Id);
+      expect(result.winnerId).toBe(p1Id);
 
       const state = game.getState();
-      expect(state.players[0].lives).toBe(0);
+      expect(state.players[1].lives).toBe(0);
       expect(state.status).toBe("finished");
-      expect(state.winnerId).toBe(p2Id);
+      expect(state.winnerId).toBe(p1Id);
     });
 
     it("should include turnStartedAt and turnDurationMs in getPublicState", () => {
       const publicState = game.getPublicState(p1Id);
-      expect(publicState.turnStartedAt).toBeDefined();
+      expect(publicState.turnStartedAt).toBe(0);
       expect(publicState.turnDurationMs).toBe(10000);
     });
 
-    it("should reset turnStartedAt when hitting a bomb switches turn, and keep turnStartedAt on safe open", () => {
+    it("should start turnStartedAt on first open, keep it on subsequent safe opens, and reset on bomb turn switch", () => {
       const mockBoard = Array.from({ length: 16 }, (_, r) =>
         Array.from({ length: 16 }, (_, c) => ({
           row: r,
@@ -476,12 +504,18 @@ describe("Game core logic", () => {
       mockBoard[0][1].isBomb = true;
       game.setMockBoard(mockBoard);
 
-      const initialTurnStart = game.getState().turnStartedAt;
+      expect(game.getState().turnStartedAt).toBe(0);
 
-      // 安全マスを開けてもターンも開始時刻も変わらない
-      game.openCell(p1Id, 0, 0, 40000);
+      // 1ターン目最初のマスを開けるとタイマーが開始される
+      const firstOpenTime = 40000;
+      game.openCell(p1Id, 0, 0, firstOpenTime);
       expect(game.getState().currentTurnPlayerId).toBe(p1Id);
-      expect(game.getState().turnStartedAt).toBe(initialTurnStart);
+      expect(game.getState().turnStartedAt).toBe(firstOpenTime);
+
+      // 同じターン内で 2 マス目の安全マスを開けてもターンも開始時刻も変わらない
+      game.openCell(p1Id, 1, 0, 45000);
+      expect(game.getState().currentTurnPlayerId).toBe(p1Id);
+      expect(game.getState().turnStartedAt).toBe(firstOpenTime);
 
       // 爆弾を踏むと即座にターンが切り替わり turnStartedAt が更新される
       const newTime = 50000;

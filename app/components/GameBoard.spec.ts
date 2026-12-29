@@ -166,6 +166,29 @@ describe("GameBoard Component", () => {
       expect(timerEl.classes()).toContain("text-[#E74C3C]");
     });
 
+    it("should keep timer paused at 10s without warning when turnStartedAt is 0", async () => {
+      vi.useFakeTimers();
+      try {
+        const gameState = createMockGameState();
+        gameState.turnStartedAt = 0;
+        gameState.turnDurationMs = 10000;
+
+        const wrapper = mount(GameBoard, {
+          props: { gameState },
+        });
+
+        vi.advanceTimersByTime(8000);
+        await wrapper.vm.$nextTick();
+
+        const timerEl = wrapper.find('[data-testid="turn-timer"]');
+        expect(timerEl.exists()).toBe(true);
+        expect(timerEl.text()).toContain("10s");
+        expect(timerEl.classes()).not.toContain("timer-warning");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("should hide timer or show 0s when game is finished", () => {
       const gameState = createMockGameState();
       gameState.status = "finished";
