@@ -85,7 +85,7 @@ export class Game {
     p2Id: string,
     p2Name: string,
     private bombCount: number = 40,
-    startTime: number = Date.now(),
+    startTime: number = 0,
   ) {
     this.players = [
       { id: p1Id, name: p1Name, score: 0, lives: 3 },
@@ -245,11 +245,16 @@ export class Game {
     const cell = this.board[row][col];
     if (cell.isOpen) return { success: false, hitBomb: false };
 
+    const isFirstOpen = !this.hasAnyCellOpened;
     // 初手は必ず複数マスが開くよう、3x3 周囲の爆弾をすべて安全圏外へ退避
-    if (!this.hasAnyCellOpened && !this.allowFirstMoveBomb) {
+    if (isFirstOpen && !this.allowFirstMoveBomb) {
       this.ensureFirstMoveCascadeSafe(row, col);
     }
     this.hasAnyCellOpened = true;
+    // 1ターン目の最初のマスを開けた瞬間にタイマーを開始
+    if (isFirstOpen && this.turnStartedAt === 0) {
+      this.turnStartedAt = timestamp;
+    }
 
     const activePlayer = this.players.find((p) => p.id === playerId)!;
     const opponentPlayer = this.players.find((p) => p.id !== playerId)!;
@@ -380,7 +385,7 @@ export class Game {
     winnerId: string | null;
     knockout: boolean;
   } {
-    if (this.status !== "playing") {
+    if (this.status !== "playing" || !this.hasAnyCellOpened) {
       return { winnerId: this.winnerId, knockout: false };
     }
 

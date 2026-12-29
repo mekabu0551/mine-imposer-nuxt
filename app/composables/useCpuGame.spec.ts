@@ -18,7 +18,37 @@ describe("useCpuGame composable", () => {
     expect(cpuGame.gameState.value).not.toBeNull();
     expect(cpuGame.gameState.value?.status).toBe("playing");
     expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("u1");
+    expect(cpuGame.gameState.value?.turnStartedAt).toBe(0);
     expect(cpuGame.gameState.value?.players[1].name).toBe("CPU [TACTICIAN]");
+
+    cpuGame.disconnect();
+  });
+
+  it("pauses the 10-second turn timer until the first cell is opened", () => {
+    const cpuGame = useCpuGame({ id: "u1", name: "Operator" }, "normal", () => 0);
+    cpuGame.connect();
+
+    expect(cpuGame.gameState.value?.turnStartedAt).toBe(0);
+
+    // 30秒経過してもタイムアウトしない
+    vi.advanceTimersByTime(30000);
+    expect(cpuGame.gameState.value?.players[0].lives).toBe(3);
+    expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("u1");
+    expect(cpuGame.gameState.value?.turnStartedAt).toBe(0);
+
+    // フラッグ設置のみでもタイマーは開始しない
+    cpuGame.toggleFlag(2, 3);
+    vi.advanceTimersByTime(15000);
+    expect(cpuGame.gameState.value?.players[0].lives).toBe(3);
+    expect(cpuGame.gameState.value?.turnStartedAt).toBe(0);
+
+    // 最初のマスを開けた瞬間にタイマーが開始される
+    cpuGame.openCell(0, 0);
+    expect(cpuGame.gameState.value?.turnStartedAt).toBeGreaterThan(0);
+
+    // 開封から 10 秒経過で CPU のターンへ切り替わる
+    vi.advanceTimersByTime(10000);
+    expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("cpu-ai");
 
     cpuGame.disconnect();
   });
@@ -75,11 +105,26 @@ describe("useCpuGame composable", () => {
     const cpuGame = useCpuGame({ id: "u1", name: "Operator" }, "normal", () => 0);
     cpuGame.connect();
 
-    expect(cpuGame.gameState.value?.players[0].lives).toBe(3);
-
-    // Advance 10 seconds -> timeout penalty
+    // 1ターン目最初のマスを開けてタイマーを開始し、10秒経過で CPU ターンへ移行
+    cpuGame.openCell(0, 0);
     vi.advanceTimersByTime(10000);
-    expect(cpuGame.gameState.value?.players[0].lives).toBe(2);
+    expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("cpu-ai");
+
+    // CPU ターンが終わってプレイヤーのターンに戻るまで時間を進める
+    for (let i = 0; i < 12; i++) {
+      const state = cpuGame.gameState.value;
+      if (!state || state.status !== "playing" || state.currentTurnPlayerId !== "cpu-ai") {
+        break;
+      }
+      vi.advanceTimersByTime(1000);
+    }
+    expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("u1");
+
+    const livesBefore = cpuGame.gameState.value!.players[0].lives;
+
+    // 2ターン目以降は未開放のまま 10 秒経過するとライフ -1 ＆ CPU へ交代
+    vi.advanceTimersByTime(10000);
+    expect(cpuGame.gameState.value?.players[0].lives).toBe(livesBefore - 1);
     expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("cpu-ai");
 
     cpuGame.disconnect();
@@ -88,11 +133,14 @@ describe("useCpuGame composable", () => {
   it("stops all timers on disconnect", () => {
     const cpuGame = useCpuGame({ id: "u1", name: "Operator" }, "easy");
     cpuGame.connect();
+    cpuGame.openCell(0, 0);
     cpuGame.disconnect();
 
     expect(cpuGame.isConnected.value).toBe(false);
+    const turnBefore = cpuGame.gameState.value?.currentTurnPlayerId;
     const livesBefore = cpuGame.gameState.value?.players[0].lives;
     vi.advanceTimersByTime(15000);
+    expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe(turnBefore);
     expect(cpuGame.gameState.value?.players[0].lives).toBe(livesBefore);
   });
 });

@@ -110,11 +110,11 @@ export function useCpuGame(
   const connect = () => {
     clearTimers();
     const cpuProfile = CPU_PROFILES[difficulty];
-    game = new Game(player.id, player.name, CPU_PLAYER_ID, cpuProfile.name, 40, Date.now());
+    game = new Game(player.id, player.name, CPU_PLAYER_ID, cpuProfile.name, 40);
     isConnected.value = true;
     error.value = null;
     syncState();
-    scheduleTurnTimer();
+    // 1ターン目の最初のマスが開けられるまでタイマーは開始しない
     maybeScheduleCpuTurn();
   };
 
@@ -124,6 +124,7 @@ export function useCpuGame(
     if (state.status !== "playing" || state.currentTurnPlayerId !== player.id) return;
 
     const prevTurnPlayerId = state.currentTurnPlayerId;
+    const prevTurnStartedAt = state.turnStartedAt;
     const result = game.openCell(player.id, row, col, Date.now());
     if (!result.success) return;
 
@@ -134,6 +135,9 @@ export function useCpuGame(
         // 爆弾等でターン交代した場合のみ 10 秒タイマーをリセットして CPU 行動を予約
         scheduleTurnTimer();
         maybeScheduleCpuTurn();
+      } else if (prevTurnStartedAt === 0 && nextState.turnStartedAt > 0) {
+        // 1ターン目最初のマスを開けた瞬間に 10 秒タイマーを開始
+        scheduleTurnTimer();
       }
     } else {
       clearTimers();
