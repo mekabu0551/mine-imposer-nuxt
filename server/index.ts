@@ -25,8 +25,12 @@ export async function fetchHandler(request: Request, env: Env): Promise<Response
 
   const url = new URL(request.url);
 
-  // ランダムマッチ待機列 Durable Object への WebSocket プロキシ
-  if (url.pathname === "/api/matchmaking/ws" && env.MATCHMAKER) {
+  // ランダムマッチ待機列・オンラインプレゼンス Durable Object へのプロキシ
+  const isMatchmakerRoute =
+    url.pathname === "/api/matchmaking/ws" ||
+    url.pathname === "/api/presence/ws" ||
+    url.pathname === "/api/presence";
+  if (isMatchmakerRoute && env.MATCHMAKER) {
     const id = env.MATCHMAKER.idFromName("global-matchmaker");
     const stub = env.MATCHMAKER.get(id);
     return stub.fetch(request as any) as any;

@@ -15,6 +15,17 @@ import {
   VolumeX as VolumeXIcon,
 } from "@lucide/vue";
 
+withDefaults(
+  defineProps<{
+    onlineCount?: number | null;
+    searchingCount?: number;
+  }>(),
+  {
+    onlineCount: null,
+    searchingCount: 0,
+  },
+);
+
 defineEmits<{
   (e: "select-mode", mode: "random" | "private" | "cpu"): void;
   (e: "open-profile"): void;
@@ -62,6 +73,33 @@ const cancelEdit = () => {
       <p class="text-xs md:text-sm font-mono-crt text-[#F1C40F] tracking-widest uppercase">
         [ SYSTEM OPERATIONAL - BOMB DISPOSAL TERMINAL ]
       </p>
+      <div class="mt-3 flex items-center justify-center gap-3 flex-wrap">
+        <div
+          class="inline-flex items-center gap-2 px-3 py-1 bg-[#161B22] border border-[#30363D] rounded-full text-xs font-mono-crt"
+          data-testid="online-players-badge"
+        >
+          <span
+            class="w-2 h-2 rounded-full"
+            :class="onlineCount !== null ? 'bg-[#3FB950] animate-pulse' : 'bg-gray-600'"
+          />
+          <span class="text-gray-400">
+            ONLINE:
+          </span>
+          <span class="font-bold text-[#3FB950]" data-testid="online-players-count">
+            {{ onlineCount !== null ? onlineCount : "--" }}
+          </span>
+        </div>
+        <div
+          v-if="searchingCount > 0"
+          class="inline-flex items-center gap-2 px-3 py-1 bg-[#161B22] border border-[#F1C40F]/50 rounded-full text-xs font-mono-crt text-[#F1C40F]"
+          data-testid="searching-players-badge"
+        >
+          <span class="w-2 h-2 rounded-full bg-[#F1C40F] animate-pulse" />
+          <span>
+            QUEUE: {{ searchingCount }}
+          </span>
+        </div>
+      </div>
     </header>
     <!-- メインコンテンツ -->
     <main

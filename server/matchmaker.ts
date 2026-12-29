@@ -10,8 +10,17 @@ interface QueueEntry {
   playerName: string;
 }
 
+const presenceCorsHeaders = {
+  "Content-Type": "application/json",
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
 export class Matchmaker {
   private queue: QueueEntry[] = [];
+  private presenceSessions: Map<WebSocket, string> = new Map();
+  private nextAnonymousId = 0;
 
   constructor(
     private state?: any,
@@ -19,6 +28,17 @@ export class Matchmaker {
   ) {}
 
   async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === "/api/presence") {
+      return new Response(
+        JSON.stringify({
+          onlineCount: this.getOnlineCount(),
+          searchingCount: this.getQueueLength(),
+        }),
+        { status: 200, headers: presenceCorsHeaders },
+      );
+    }
+
     const upgradeHeader = request.headers.get("Upgrade");
     if (!upgradeHeader || upgradeHeader !== "websocket") {
       return new Response("Expected Upgrade: websocket", { status: 426 });
@@ -30,12 +50,41 @@ export class Matchmaker {
 
     // @ts-ignore
     server.accept();
-    this.handleSession(server);
+    if (url.pathname === "/api/presence/ws") {
+      const playerId = url.searchParams.get("playerId") || undefined;
+      this.handlePresenceSession(server, playerId);
+    } else {
+      this.handleSession(server);
+    }
 
     return new Response(null, {
       status: 101,
       // @ts-ignore
       webSocket: client,
+    });
+  }
+
+  handlePresenceSession(ws: WebSocket, initialPlayerId?: string) {
+    const assignedId = initialPlayerId || `anon_${++this.nextAnonymousId}`;
+    this.presenceSessions.set(ws, assignedId);
+    this.broadcastPresence();
+
+    ws.addEventListener("message", (event: any) => {
+      try {
+        const data = typeof event.data === "string" ? JSON.parse(event.data) : null;
+        if (data?.type === "hello" && typeof data.playerId === "string" && data.playerId) {
+          this.presenceSessions.set(ws, data.playerId);
+          this.broadcastPresence();
+        }
+      } catch {
+        // ignore malformed presence messages
+      }
+    });
+
+    ws.addEventListener("close", () => {
+      if (this.presenceSessions.delete(ws)) {
+        this.broadcastPresence();
+      }
     });
   }
 
@@ -94,11 +143,13 @@ export class Matchmaker {
         roomId,
         opponent: { id: opponent.playerId, name: opponent.playerName },
       });
+      this.broadcastPresence();
       return;
     }
 
     this.queue.push({ ws, playerId, playerName });
     this.send(ws, { type: "queued", position: this.queue.length });
+    this.broadcastPresence();
   }
 
   private handleCancel(ws: WebSocket) {
@@ -107,7 +158,27 @@ export class Matchmaker {
   }
 
   private removeBySocket(ws: WebSocket) {
+    const prevLength = this.queue.length;
     this.queue = this.queue.filter((entry) => entry.ws !== ws);
+    if (this.queue.length !== prevLength) {
+      this.broadcastPresence();
+    }
+  }
+
+  private broadcastPresence() {
+    if (this.presenceSessions.size === 0) return;
+    const payload = JSON.stringify({
+      type: "presence",
+      onlineCount: this.getOnlineCount(),
+      searchingCount: this.getQueueLength(),
+    });
+    for (const ws of this.presenceSessions.keys()) {
+      try {
+        ws.send(payload);
+      } catch {
+        this.presenceSessions.delete(ws);
+      }
+    }
   }
 
   private send(ws: WebSocket, message: MatchmakingServerMessage) {
@@ -120,5 +191,9 @@ export class Matchmaker {
 
   public getQueueLength(): number {
     return this.queue.length;
+  }
+
+  public getOnlineCount(): number {
+    return new Set(this.presenceSessions.values()).size;
   }
 }
