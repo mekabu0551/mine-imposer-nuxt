@@ -66,4 +66,21 @@ describe("HomeScreen.vue", () => {
     await leaderboardBtn.trigger("click");
     expect(wrapper.emitted("open-leaderboard")).toBeTruthy();
   });
+
+  it("displays online player count and queue badge when props are provided", () => {
+    const fallbackWrapper = mount(HomeScreen);
+    expect(fallbackWrapper.find('[data-testid="online-players-count"]').text()).toBe("--");
+    expect(fallbackWrapper.find('[data-testid="searching-players-badge"]').exists()).toBe(false);
+
+    const activeWrapper = mount(HomeScreen, {
+      props: {
+        onlineCount: 4,
+        searchingCount: 1,
+      },
+    });
+    expect(activeWrapper.find('[data-testid="online-players-count"]').text()).toBe("4");
+    const queueBadge = activeWrapper.find('[data-testid="searching-players-badge"]');
+    expect(queueBadge.exists()).toBe(true);
+    expect(queueBadge.text()).toContain("1");
+  });
 });

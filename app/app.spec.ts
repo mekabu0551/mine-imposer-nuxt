@@ -101,12 +101,12 @@ describe("App.vue integration", () => {
     await homeScreen.vm.$emit("select-mode", "random");
 
     expect(wrapper.findComponent({ name: "MatchingScreen" }).exists()).toBe(true);
-    expect(sockets).toHaveLength(1);
-    expect(sockets[0].url).toContain("/api/matchmaking/ws");
+    const matchmakingWs = sockets.find((s) => s.url.includes("/api/matchmaking/ws"));
+    expect(matchmakingWs).toBeDefined();
 
     // Simulate match found from Matchmaker
-    sockets[0].onopen?.();
-    sockets[0].onmessage?.({
+    matchmakingWs.onopen?.();
+    matchmakingWs.onmessage?.({
       data: JSON.stringify({
         type: "matched",
         roomId: "random-match-999",
@@ -115,10 +115,11 @@ describe("App.vue integration", () => {
     });
     await wrapper.vm.$nextTick();
 
-    expect(sockets).toHaveLength(2);
-    expect(sockets[1].url).toContain("/api/room/random-match-999/ws");
+    const roomWs = sockets.find((s) => s.url.includes("/api/room/random-match-999/ws"));
+    expect(roomWs).toBeDefined();
     expect(wrapper.text()).toContain("ROOM: random-match-999");
 
+    wrapper.unmount();
     vi.unstubAllGlobals();
   });
 
@@ -153,7 +154,8 @@ describe("App.vue integration", () => {
       .findComponent({ name: "PrivateMatchModal" })
       .vm.$emit("submit", "private-reconn", "reconn");
 
-    const gameWs = sockets[0];
+    const gameWs = sockets.find((s) => s.url.includes("/api/room/private-reconn/ws"));
+    expect(gameWs).toBeDefined();
     gameWs.onopen?.();
     gameWs.onmessage?.({
       data: JSON.stringify({
@@ -210,5 +212,42 @@ describe("App.vue integration", () => {
     expect(wrapper.text()).toContain("CPU [TACTICIAN]");
 
     wrapper.unmount();
+  });
+
+  it("connects to presence WebSocket and shows live online player count on HomeScreen", async () => {
+    const sockets: any[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        url: string;
+        readyState = 1;
+        onopen: any = null;
+        onmessage: any = null;
+        onclose: any = null;
+        onerror: any = null;
+        send = vi.fn();
+        close = vi.fn();
+        constructor(url: string) {
+          this.url = url;
+          sockets.push(this);
+        }
+      },
+    );
+
+    const wrapper = mount(App);
+    const presenceWs = sockets.find((s) => s.url.includes("/api/presence/ws"));
+    expect(presenceWs).toBeDefined();
+
+    presenceWs.onopen?.();
+    presenceWs.onmessage?.({
+      data: JSON.stringify({ type: "presence", onlineCount: 7, searchingCount: 2 }),
+    });
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('[data-testid="online-players-count"]').text()).toBe("7");
+    expect(wrapper.find('[data-testid="searching-players-badge"]').text()).toContain("2");
+
+    wrapper.unmount();
+    vi.unstubAllGlobals();
   });
 });

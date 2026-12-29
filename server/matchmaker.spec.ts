@@ -163,4 +163,89 @@ describe("Matchmaker Durable Object", () => {
     expect(s3.getLastMessage()).toEqual({ type: "queued", position: 1 });
     expect(matchmaker.getQueueLength()).toBe(1);
   });
+
+  describe("Online Presence Tracking", () => {
+    it("tracks unique online players and broadcasts count on connect and disconnect", () => {
+      const [c1, s1] = createMockWebSocketPair();
+      const [c2, s2] = createMockWebSocketPair();
+      const [c1Dup, s1Dup] = createMockWebSocketPair();
+
+      matchmaker.handlePresenceSession(s1 as any, "p1");
+      expect(matchmaker.getOnlineCount()).toBe(1);
+      expect(s1.getLastMessage()).toEqual({
+        type: "presence",
+        onlineCount: 1,
+        searchingCount: 0,
+      });
+
+      // 同じ playerId の複数タブ接続は重複カウントしない
+      matchmaker.handlePresenceSession(s1Dup as any, "p1");
+      expect(matchmaker.getOnlineCount()).toBe(1);
+
+      // 別プレイヤー接続で 2 人になる
+      matchmaker.handlePresenceSession(s2 as any, "p2");
+      expect(matchmaker.getOnlineCount()).toBe(2);
+      expect(s1.getLastMessage()).toEqual({
+        type: "presence",
+        onlineCount: 2,
+        searchingCount: 0,
+      });
+      expect(s2.getLastMessage()).toEqual({
+        type: "presence",
+        onlineCount: 2,
+        searchingCount: 0,
+      });
+
+      // 重複タブ 1 つ閉じてもまだ p1 はオンラインなので 2 人のまま
+      c1Dup.close();
+      expect(matchmaker.getOnlineCount()).toBe(2);
+
+      // p2 が切断すると 1 人に減ってブロードキャストされる
+      c2.close();
+      expect(matchmaker.getOnlineCount()).toBe(1);
+      expect(s1.getLastMessage()).toEqual({
+        type: "presence",
+        onlineCount: 1,
+        searchingCount: 0,
+      });
+
+      c1.close();
+      expect(matchmaker.getOnlineCount()).toBe(0);
+    });
+
+    it("broadcasts searchingCount updates when matchmaking queue changes", () => {
+      const [_pc1, ps1] = createMockWebSocketPair();
+      const [mc1, ms1] = createMockWebSocketPair();
+      const [mc2, ms2] = createMockWebSocketPair();
+
+      matchmaker.handlePresenceSession(ps1 as any, "viewer");
+      matchmaker.handleSession(ms1 as any);
+      matchmaker.handleSession(ms2 as any);
+
+      mc1.send(JSON.stringify({ type: "enqueue", playerId: "p1", playerName: "Alpha" }));
+      expect(ps1.getLastMessage()).toEqual({
+        type: "presence",
+        onlineCount: 1,
+        searchingCount: 1,
+      });
+
+      // 2人目が参加してマッチ成立すると待機人数は 0 に戻る
+      mc2.send(JSON.stringify({ type: "enqueue", playerId: "p2", playerName: "Bravo" }));
+      expect(ps1.getLastMessage()).toEqual({
+        type: "presence",
+        onlineCount: 1,
+        searchingCount: 0,
+      });
+    });
+
+    it("returns current presence counts for GET /api/presence", async () => {
+      const [_c1, s1] = createMockWebSocketPair();
+      matchmaker.handlePresenceSession(s1 as any, "p1");
+
+      const res = await matchmaker.fetch(new Request("http://localhost/api/presence"));
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body).toEqual({ onlineCount: 1, searchingCount: 0 });
+    });
+  });
 });

@@ -13,6 +13,7 @@ import { useLeaderboard } from "./composables/useLeaderboard";
 import { useGameSocket } from "./composables/useGameSocket";
 import { useCpuGame } from "./composables/useCpuGame";
 import { useMatchmaking } from "./composables/useMatchmaking";
+import { usePresence } from "./composables/usePresence";
 import { useSound } from "./composables/useSound";
 import type { CpuDifficulty } from "../shared/cpuPlayer";
 
@@ -24,6 +25,12 @@ const {
   fetchLeaderboard,
 } = useLeaderboard();
 const matchmaking = useMatchmaking();
+const {
+  onlineCount,
+  searchingCount,
+  connect: connectPresence,
+  disconnect: disconnectPresence,
+} = usePresence();
 const { playBgm, stopBgm } = useSound();
 
 const currentPage = ref<"home" | "random" | "private" | "cpu">("home");
@@ -117,12 +124,14 @@ watch([currentPage, isPlaying], ([page, playing]) => {
 onMounted(() => {
   document.documentElement.dataset.hydrated = "true";
   fetchStats();
+  connectPresence(user.value.id);
   playBgm("home");
 });
 
 onUnmounted(() => {
   stopPrivateTimer();
   stopBgm();
+  disconnectPresence();
   matchmaking.cancelMatch();
   activeSocket.value?.disconnect();
 });
@@ -230,6 +239,8 @@ const handleFlag = (payload: { row: number; col: number }) => {
   <div class="min-h-screen bg-[#0D1117] text-[#F0F6FC]">
     <HomeScreen
       v-if="currentPage === 'home'"
+      :online-count="onlineCount"
+      :searching-count="searchingCount"
       @open-leaderboard="handleOpenLeaderboard"
       @open-profile="handleOpenProfile"
       @select-mode="handleSelectMode"
