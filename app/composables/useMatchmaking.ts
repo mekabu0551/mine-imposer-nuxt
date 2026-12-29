@@ -1,5 +1,6 @@
 import { ref, getCurrentScope, onScopeDispose } from "vue";
 import type { MatchmakingPlayer, MatchmakingServerMessage } from "../../shared/matchmaking";
+import { resolveWsServerUrl } from "../../shared/serverEndpoint";
 
 export type MatchmakingStatus = "idle" | "connecting" | "searching" | "matched" | "error";
 
@@ -29,15 +30,7 @@ export function useMatchmaking() {
   };
 
   const resolveBaseWsUrl = (serverUrl?: string): string => {
-    if (serverUrl) return serverUrl;
-    if (typeof window !== "undefined") {
-      if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
-        return `ws://${window.location.hostname}:8787`;
-      }
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      return `${protocol}//${window.location.host}`;
-    }
-    return "ws://localhost:8787";
+    return resolveWsServerUrl({ overrideUrl: serverUrl });
   };
 
   const startRandomMatch = (player: MatchmakingPlayer, serverUrl?: string) => {

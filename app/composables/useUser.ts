@@ -1,4 +1,5 @@
 import { ref } from "vue";
+import { resolveHttpServerUrl } from "../../shared/serverEndpoint";
 
 export interface RecentMatch {
   matchId: string;
@@ -64,11 +65,7 @@ export function useUser() {
   };
 
   const fetchStats = async (apiBaseUrl?: string) => {
-    const baseUrl =
-      apiBaseUrl ||
-      (typeof window !== "undefined" && window.location.hostname === "localhost"
-        ? "http://localhost:8787"
-        : "");
+    const baseUrl = resolveHttpServerUrl({ overrideUrl: apiBaseUrl });
 
     isLoading.value = true;
     error.value = null;

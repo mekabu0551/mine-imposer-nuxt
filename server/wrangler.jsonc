@@ -2,6 +2,7 @@
   "name": "mine-imposer-server",
   "main": "index.ts",
   "compatibility_date": "2025-07-15",
+  "workers_dev": true,
   "durable_objects": {
     "bindings": [
       { "name": "GAME_SERVER", "class_name": "MineImposerGame" },
@@ -11,12 +12,13 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "mine-imposer-db",
-      "database_id": "local-d1-mine-imposer-db"
+      "database_name": "mine-imposer-nuxt-db",
+      "database_id": "68589bab-bc10-490a-9687-61a342b7677f",
+      "migrations_dir": "../migrations"
     }
   ],
   "migrations": [
-    { "tag": "v1", "new_classes": ["MineImposerGame"] },
-    { "tag": "v2", "new_classes": ["Matchmaker"] }
+    { "tag": "v1", "new_sqlite_classes": ["MineImposerGame"] },
+    { "tag": "v2", "new_sqlite_classes": ["Matchmaker"] }
   ]
 }

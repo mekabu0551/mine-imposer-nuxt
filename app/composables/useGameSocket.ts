@@ -1,5 +1,6 @@
 import { ref, getCurrentScope, onScopeDispose } from "vue";
 import type { PublicGameState, ActionLogItem } from "../../shared/game";
+import { resolveWsServerUrl } from "../../shared/serverEndpoint";
 
 export interface GamePlayerInfo {
   id: string;
@@ -53,20 +54,7 @@ export function useGameSocket(roomId: string, player: GamePlayerInfo) {
 
   const openSocket = (serverUrl?: string) => {
     try {
-      let baseUrl = serverUrl;
-      if (!baseUrl && typeof window !== "undefined") {
-        if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
-          baseUrl = `ws://${window.location.hostname}:8787`;
-        } else {
-          const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-          baseUrl = `${protocol}//${window.location.host}`;
-        }
-      }
-
-      if (!baseUrl) {
-        baseUrl = "ws://localhost:8787";
-      }
-
+      const baseUrl = resolveWsServerUrl({ overrideUrl: serverUrl });
       const wsUrl = `${baseUrl}/api/room/${roomId}/ws`;
       const ws = new WebSocket(wsUrl);
       socket = ws;
