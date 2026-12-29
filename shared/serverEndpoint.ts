@@ -18,11 +18,11 @@ function stripTrailingSlashes(url: string): string {
 }
 
 function toHttpUrl(url: string): string {
-  return stripTrailingSlashes(url).replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
+  return stripTrailingSlashes(url).replace(/^ws(s?):/i, "http$1:");
 }
 
 function toWsUrl(url: string): string {
-  return stripTrailingSlashes(url).replace(/^https:/i, "wss:").replace(/^http:/i, "ws:");
+  return stripTrailingSlashes(url).replace(/^http(s?):/i, "ws$1:");
 }
 
 function getRuntimeConfiguredUrl(): string | undefined {
@@ -31,6 +31,13 @@ function getRuntimeConfiguredUrl(): string | undefined {
     return nuxtConfigUrl.trim();
   }
   return undefined;
+}
+
+function resolveTargetUrl(configuredUrl?: string): string {
+  if (configuredUrl !== undefined) {
+    return configuredUrl.trim();
+  }
+  return getRuntimeConfiguredUrl() || DEFAULT_PROD_GAME_SERVER_URL;
 }
 
 function getCurrentLocation(locationOption?: LocationLike | null): LocationLike | null {
@@ -57,16 +64,15 @@ export function resolveHttpServerUrl(options: ResolveServerUrlOptions = {}): str
     return `http://${loc.hostname}:8787`;
   }
 
-  const target =
-    options.configuredUrl !== undefined
-      ? options.configuredUrl.trim()
-      : getRuntimeConfiguredUrl() || DEFAULT_PROD_GAME_SERVER_URL;
-
+  const target = resolveTargetUrl(options.configuredUrl);
   if (target) {
     return toHttpUrl(target);
   }
 
-  return loc.origin ? stripTrailingSlashes(loc.origin) : `${loc.protocol}//${loc.host}`;
+  if (loc.origin) {
+    return stripTrailingSlashes(loc.origin);
+  }
+  return `${loc.protocol}//${loc.host}`;
 }
 
 export function resolveWsServerUrl(options: ResolveServerUrlOptions = {}): string {
@@ -83,11 +89,7 @@ export function resolveWsServerUrl(options: ResolveServerUrlOptions = {}): strin
     return `ws://${loc.hostname}:8787`;
   }
 
-  const target =
-    options.configuredUrl !== undefined
-      ? options.configuredUrl.trim()
-      : getRuntimeConfiguredUrl() || DEFAULT_PROD_GAME_SERVER_URL;
-
+  const target = resolveTargetUrl(options.configuredUrl);
   if (target) {
     return toWsUrl(target);
   }
