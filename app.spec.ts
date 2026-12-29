@@ -18,8 +18,10 @@ vi.stubGlobal(
 
 describe("App Root Component", () => {
   it("should show HomeScreen by default", () => {
+    delete document.documentElement.dataset.hydrated;
     const wrapper = mount(App);
     expect(wrapper.find('[data-testid="random-match-btn"]').exists()).toBe(true);
+    expect(document.documentElement.dataset.hydrated).toBe("true");
   });
 
   it("should navigate to game view when random match is clicked", async () => {

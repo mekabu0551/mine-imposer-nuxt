@@ -48,6 +48,7 @@ export default defineNuxtConfig({
         { name: "description", content: "「論理」×「速度」×「心理戦」の対戦型マインスイーパー" },
       ],
       link: [
+        { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
         { rel: "preconnect", href: "https://fonts.googleapis.com" },
         { rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "" },
         {
