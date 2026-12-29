@@ -41,6 +41,13 @@ export default defineNuxtConfig({
   vite: {
     plugins: [voidPlugin()],
   },
+  runtimeConfig: {
+    public: {
+      gameServerUrl:
+        process.env.NUXT_PUBLIC_GAME_SERVER_URL ||
+        "https://mine-imposer-server.yohfrid04.workers.dev",
+    },
+  },
   app: {
     head: {
       title: "マインインポーザー (Mine Imposer)",

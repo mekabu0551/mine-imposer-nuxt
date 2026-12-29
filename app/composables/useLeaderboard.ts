@@ -1,4 +1,5 @@
 import { ref } from "vue";
+import { resolveHttpServerUrl } from "../../shared/serverEndpoint";
 
 export interface LeaderboardEntry {
   rank: number;
@@ -16,12 +17,13 @@ const loading = ref<boolean>(false);
 const error = ref<string | null>(null);
 
 export function useLeaderboard() {
-  const fetchLeaderboard = async (baseUrl: string = "", limit: number = 50) => {
+  const fetchLeaderboard = async (baseUrl?: string, limit: number = 50) => {
+    const resolvedBaseUrl = resolveHttpServerUrl({ overrideUrl: baseUrl });
     loading.value = true;
     error.value = null;
 
     try {
-      const url = `${baseUrl}/api/leaderboard?limit=${limit}`;
+      const url = `${resolvedBaseUrl}/api/leaderboard?limit=${limit}`;
       const response = await fetch(url);
       if (!response.ok) {
         throw new Error(`Failed to fetch leaderboard: HTTP ${response.status}`);

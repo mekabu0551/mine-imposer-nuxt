@@ -59,6 +59,26 @@ describe("useLeaderboard composable", () => {
     }
   });
 
+  it("should resolve default game server endpoint when baseUrl is omitted", async () => {
+    const requestedUrls: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input: any) => {
+      requestedUrls.push(String(input));
+      return new Response(JSON.stringify({ success: true, leaderboard: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+
+    try {
+      await fetchLeaderboard();
+      expect(requestedUrls).toEqual(["http://localhost:8787/api/leaderboard?limit=50"]);
+      expect(error.value).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("should handle error when fetch fails", async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () => {
