@@ -75,6 +75,47 @@
   box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.15), inset -1px -1px 2px rgba(0, 0, 0, 0.6);
 }
 
+/* ターン別 盤面枠スタイル */
+.board-frame-my-turn {
+  box-shadow: 0 0 0 1px rgba(63, 185, 80, 0.35), 0 0 18px rgba(63, 185, 80, 0.25);
+}
+
+.board-frame-opponent-turn {
+  box-shadow: 0 0 0 1px rgba(231, 76, 60, 0.35), 0 0 18px rgba(231, 76, 60, 0.25);
+}
+
+/* 残り3秒警告: 自分のターン枠（緑）点滅 */
+@keyframes board-frame-pulse-green {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(63, 185, 80, 0.2), 0 0 14px rgba(63, 185, 80, 0.2);
+    border-color: rgba(63, 185, 80, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(63, 185, 80, 0.95), 0 0 34px rgba(63, 185, 80, 0.8);
+    border-color: #3FB950;
+  }
+}
+
+.board-frame-pulse-green {
+  animation: board-frame-pulse-green 0.6s ease-in-out infinite;
+}
+
+/* 残り3秒警告: 相手のターン枠（赤）点滅 */
+@keyframes board-frame-pulse-red {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(231, 76, 60, 0.2), 0 0 14px rgba(231, 76, 60, 0.2);
+    border-color: rgba(231, 76, 60, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.95), 0 0 34px rgba(231, 76, 60, 0.8);
+    border-color: #E74C3C;
+  }
+}
+
+.board-frame-pulse-red {
+  animation: board-frame-pulse-red 0.6s ease-in-out infinite;
+}
+
 /* 残り3秒警告: 外枠の赤点滅 */
 @keyframes danger-border-pulse {
   0%, 100% {

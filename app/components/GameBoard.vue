@@ -202,6 +202,20 @@ const isMyTurn = computed(() => {
 
 const isFinished = computed(() => gameState.status === "finished");
 
+const boardFrameClass = computed(() => {
+  if (gameState.status !== "playing") {
+    return "border-[#30363D]";
+  }
+  if (isMyTurn.value) {
+    return isWarning.value
+      ? "border-[#3FB950] board-frame-my-turn board-frame-pulse-green"
+      : "border-[#3FB950] board-frame-my-turn";
+  }
+  return isWarning.value
+    ? "border-[#E74C3C] board-frame-opponent-turn board-frame-pulse-red"
+    : "border-[#E74C3C] board-frame-opponent-turn";
+});
+
 const statusBadgeText = computed(() => {
   if (isFinished.value) {
     if (gameState.winnerId === gameState.yourPlayerId) {
@@ -444,9 +458,9 @@ const getNeighborColorClass = (count: number) => {
     </header>
     <!-- 16x16 盤面グリッド -->
     <main
-      class="bg-[#161B22] border-2 border-[#30363D] p-3 rounded-lg shadow-2xl cell-inset select-none transition-colors duration-200"
+      class="bg-[#161B22] border-2 p-3 rounded-lg shadow-2xl cell-inset select-none"
       data-testid="board-frame"
-      :class="{ 'danger-border-pulse': isWarning }"
+      :class="boardFrameClass"
     >
       <div class="grid grid-cols-16 gap-[2px] bg-[#0D1117] p-1 border border-[#30363D]/50 rounded">
         <button

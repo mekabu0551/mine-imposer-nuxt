@@ -293,7 +293,7 @@ describe("GameBoard Component", () => {
       vi.useRealTimers();
     });
 
-    it("applies danger-border-pulse, chromatic-aberration, and renders timer progress bar when <= 3s", () => {
+    it("applies green border pulse, chromatic-aberration, and renders timer progress bar when <= 3s on my turn", () => {
       const now = Date.now();
       const gameState = createMockGameState();
       gameState.turnStartedAt = now - 8000; // 残り2秒
@@ -306,7 +306,9 @@ describe("GameBoard Component", () => {
       const root = wrapper.find('[data-testid="game-board-root"]');
       expect(root.classes()).toContain("chromatic-aberration");
       const boardFrame = wrapper.find('[data-testid="board-frame"]');
-      expect(boardFrame.classes()).toContain("danger-border-pulse");
+      expect(boardFrame.classes()).toContain("border-[#3FB950]");
+      expect(boardFrame.classes()).toContain("board-frame-pulse-green");
+      expect(boardFrame.classes()).not.toContain("board-frame-pulse-red");
       const timerBar = wrapper.find('[data-testid="turn-timer-bar"]');
       expect(timerBar.exists()).toBe(true);
     });
@@ -390,6 +392,149 @@ describe("GameBoard Component", () => {
       vi.advanceTimersByTime(1000);
       await wrapper.vm.$nextTick();
       expect(wrapper.find('[data-testid="turn-banner"]').exists()).toBe(false);
+    });
+  });
+
+  describe("Turn Border Color & Countdown Pulse", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("renders green border without pulse during my turn when > 3s remaining", () => {
+      const now = Date.now();
+      const gameState = createMockGameState();
+      gameState.currentTurnPlayerId = "p1";
+      gameState.turnStartedAt = now - 2000; // 残り8秒
+
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      const boardFrame = wrapper.find('[data-testid="board-frame"]');
+      expect(boardFrame.classes()).toContain("border-[#3FB950]");
+      expect(boardFrame.classes()).toContain("board-frame-my-turn");
+      expect(boardFrame.classes()).not.toContain("border-[#E74C3C]");
+      expect(boardFrame.classes()).not.toContain("board-frame-pulse-green");
+      expect(boardFrame.classes()).not.toContain("board-frame-pulse-red");
+    });
+
+    it("renders red border without pulse during opponent turn when > 3s remaining", () => {
+      const now = Date.now();
+      const gameState = createMockGameState();
+      gameState.currentTurnPlayerId = "p2";
+      gameState.turnStartedAt = now - 2000; // 残り8秒
+
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      const boardFrame = wrapper.find('[data-testid="board-frame"]');
+      expect(boardFrame.classes()).toContain("border-[#E74C3C]");
+      expect(boardFrame.classes()).toContain("board-frame-opponent-turn");
+      expect(boardFrame.classes()).not.toContain("border-[#3FB950]");
+      expect(boardFrame.classes()).not.toContain("board-frame-pulse-red");
+      expect(boardFrame.classes()).not.toContain("board-frame-pulse-green");
+    });
+
+    it("pulses green when <= 3s on my turn and pulses red when <= 3s on opponent turn", async () => {
+      const now = Date.now();
+      const gameState = createMockGameState();
+      gameState.currentTurnPlayerId = "p1";
+      gameState.turnStartedAt = now - 7000; // 残り3秒
+
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      const boardFrame = wrapper.find('[data-testid="board-frame"]');
+      expect(boardFrame.classes()).toContain("border-[#3FB950]");
+      expect(boardFrame.classes()).toContain("board-frame-pulse-green");
+      expect(boardFrame.classes()).not.toContain("board-frame-pulse-red");
+
+      // 相手ターン・残り2秒
+      await wrapper.setProps({
+        gameState: {
+          ...gameState,
+          currentTurnPlayerId: "p2",
+          turnStartedAt: now - 8000,
+        },
+      });
+
+      expect(boardFrame.classes()).toContain("border-[#E74C3C]");
+      expect(boardFrame.classes()).toContain("board-frame-pulse-red");
+      expect(boardFrame.classes()).not.toContain("board-frame-pulse-green");
+      expect(boardFrame.classes()).not.toContain("border-[#3FB950]");
+    });
+
+    it("immediately switches border color and clears pulse when turn changes", async () => {
+      const now = Date.now();
+      const gameState = createMockGameState();
+      gameState.currentTurnPlayerId = "p1";
+      gameState.turnStartedAt = now - 8000; // 残り2秒（緑・点滅中）
+
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      const boardFrame = wrapper.find('[data-testid="board-frame"]');
+      expect(boardFrame.classes()).toContain("border-[#3FB950]");
+      expect(boardFrame.classes()).toContain("board-frame-pulse-green");
+
+      // ターンが相手へ切り替わり、残り時間が10秒にリセットされる
+      await wrapper.setProps({
+        gameState: {
+          ...gameState,
+          currentTurnPlayerId: "p2",
+          turnStartedAt: Date.now() + 1000,
+        },
+      });
+
+      expect(boardFrame.classes()).toContain("border-[#E74C3C]");
+      expect(boardFrame.classes()).toContain("board-frame-opponent-turn");
+      expect(boardFrame.classes()).not.toContain("border-[#3FB950]");
+      expect(boardFrame.classes()).not.toContain("board-frame-pulse-green");
+      expect(boardFrame.classes()).not.toContain("board-frame-pulse-red");
+
+      // さらに時間が経過して相手ターン残り3秒になると赤のまま点滅開始
+      vi.advanceTimersByTime(8000);
+      await wrapper.vm.$nextTick();
+
+      expect(boardFrame.classes()).toContain("border-[#E74C3C]");
+      expect(boardFrame.classes()).toContain("board-frame-pulse-red");
+
+      // 自分のターンに切り替わったら即座に緑・点滅なしに戻る
+      await wrapper.setProps({
+        gameState: {
+          ...gameState,
+          currentTurnPlayerId: "p1",
+          turnStartedAt: Date.now() + 1000,
+        },
+      });
+
+      expect(boardFrame.classes()).toContain("border-[#3FB950]");
+      expect(boardFrame.classes()).toContain("board-frame-my-turn");
+      expect(boardFrame.classes()).not.toContain("border-[#E74C3C]");
+      expect(boardFrame.classes()).not.toContain("board-frame-pulse-red");
+      expect(boardFrame.classes()).not.toContain("board-frame-pulse-green");
+    });
+
+    it("uses neutral border without pulse when game is finished", () => {
+      const gameState = createMockGameState();
+      gameState.status = "finished";
+      gameState.winnerId = "p1";
+
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      const boardFrame = wrapper.find('[data-testid="board-frame"]');
+      expect(boardFrame.classes()).toContain("border-[#30363D]");
+      expect(boardFrame.classes()).not.toContain("board-frame-pulse-green");
+      expect(boardFrame.classes()).not.toContain("board-frame-pulse-red");
     });
   });
 });
