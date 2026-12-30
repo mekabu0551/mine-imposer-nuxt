@@ -498,10 +498,12 @@ describe("Game core logic", () => {
       expect(state.winnerId).toBe(p1Id);
     });
 
-    it("should include turnStartedAt and turnDurationMs in getPublicState", () => {
-      const publicState = game.getPublicState(p1Id);
+    it("should include turnStartedAt, turnDurationMs, and serverNow in getPublicState", () => {
+      const customNow = 1234567890;
+      const publicState = game.getPublicState(p1Id, customNow);
       expect(publicState.turnStartedAt).toBe(0);
       expect(publicState.turnDurationMs).toBe(10000);
+      expect(publicState.serverNow).toBe(customNow);
     });
 
     it("should start turnStartedAt on first open, keep it on subsequent safe opens, and reset on bomb turn switch", () => {

@@ -48,6 +48,7 @@ export interface PublicGameState {
   yourPlayerId: string;
   turnStartedAt: number;
   turnDurationMs: number;
+  serverNow?: number;
   endReason?: "score" | "death" | "timeout" | "surrender" | null;
   matchResult?: any;
 }
@@ -201,7 +202,7 @@ export class Game {
     };
   }
 
-  public getPublicState(playerId: string): PublicGameState {
+  public getPublicState(playerId: string, now: number = Date.now()): PublicGameState {
     const playerFlags = new Set(this.flags[playerId] || []);
     const publicBoard: PublicCell[][] = this.board.map((row) =>
       row.map((cell) => {
@@ -233,6 +234,7 @@ export class Game {
       yourPlayerId: playerId,
       turnStartedAt: this.turnStartedAt,
       turnDurationMs: this.turnDurationMs,
+      serverNow: now,
       endReason: this.endReason,
     };
   }
