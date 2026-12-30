@@ -16,7 +16,7 @@ import { useCpuGame } from "./composables/useCpuGame";
 import { useMatchmaking } from "./composables/useMatchmaking";
 import { usePresence } from "./composables/usePresence";
 import { useSound } from "./composables/useSound";
-import type { CpuDifficulty } from "../shared/cpuPlayer";
+import type { CpuDifficulty, CpuTurnOrder } from "../shared/cpuPlayer";
 
 const { user, fetchStats } = useUser();
 const {
@@ -38,6 +38,7 @@ const currentPage = ref<"home" | "random" | "private" | "cpu">("home");
 const currentRoomId = ref<string>("");
 const currentPassphrase = ref<string | null>(null);
 const currentCpuDifficulty = ref<CpuDifficulty>("normal");
+const currentCpuTurnOrder = ref<CpuTurnOrder>("first");
 const activeSocket = shallowRef<
   ReturnType<typeof useGameSocket> | ReturnType<typeof useCpuGame> | null
 >(null);
@@ -161,13 +162,14 @@ const handleSelectMode = (mode: "random" | "private" | "cpu") => {
   });
 };
 
-const handleStartCpuMatch = (difficulty: CpuDifficulty) => {
+const handleStartCpuMatch = (difficulty: CpuDifficulty, turnOrder: CpuTurnOrder = "first") => {
   showCpuMatchModal.value = false;
   stopPrivateTimer();
   matchmaking.cancelMatch();
   activeSocket.value?.disconnect();
 
   currentCpuDifficulty.value = difficulty;
+  currentCpuTurnOrder.value = turnOrder;
   currentPage.value = "cpu";
   currentRoomId.value = `cpu-${difficulty}`;
   currentPassphrase.value = null;
@@ -178,6 +180,7 @@ const handleStartCpuMatch = (difficulty: CpuDifficulty) => {
       name: user.value.username,
     },
     difficulty,
+    turnOrder,
   );
   activeSocket.value = cpuGame;
   cpuGame.connect();
@@ -198,7 +201,7 @@ const handleRematch = () => {
   activeSocket.value = null;
   stopPrivateTimer();
   if (mode === "cpu") {
-    handleStartCpuMatch(currentCpuDifficulty.value);
+    handleStartCpuMatch(currentCpuDifficulty.value, currentCpuTurnOrder.value);
   } else if (mode === "private") {
     currentPage.value = "home";
     showPrivateMatchModal.value = true;
@@ -323,6 +326,7 @@ const handleFlag = (payload: { row: number; col: number }) => {
     <!-- CPU対戦 難易度選択モーダル -->
     <CpuMatchModal
       v-if="showCpuMatchModal"
+      :initial-turn-order="currentCpuTurnOrder"
       @close="showCpuMatchModal = false"
       @select="handleStartCpuMatch"
     />

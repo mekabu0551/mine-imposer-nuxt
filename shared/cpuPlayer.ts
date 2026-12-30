@@ -1,6 +1,18 @@
 import type { PublicCell } from "./game";
 
 export type CpuDifficulty = "easy" | "normal" | "hard";
+export type CpuTurnOrder = "first" | "second" | "random";
+export type ResolvedCpuTurnOrder = "first" | "second";
+
+export function resolveCpuTurnOrder(
+  turnOrder: CpuTurnOrder,
+  rng: () => number = Math.random,
+): ResolvedCpuTurnOrder {
+  if (turnOrder === "first" || turnOrder === "second") {
+    return turnOrder;
+  }
+  return rng() < 0.5 ? "first" : "second";
+}
 
 export interface CpuProfile {
   difficulty: CpuDifficulty;

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { BOARD_SIZE, type PublicCell } from "./game";
-import { chooseCpuMove, getCpuThinkDelayMs, CPU_PROFILES } from "./cpuPlayer";
+import { chooseCpuMove, getCpuThinkDelayMs, resolveCpuTurnOrder, CPU_PROFILES } from "./cpuPlayer";
 
 function createEmptyPublicBoard(): PublicCell[][] {
   return Array.from({ length: BOARD_SIZE }, (_, r) =>
@@ -152,5 +152,24 @@ describe("cpuPlayer AI logic", () => {
       expect(minDelay).toBeGreaterThanOrEqual(profile.minDelayMs);
       expect(maxDelay).toBeLessThanOrEqual(profile.maxDelayMs);
     }
+  });
+
+  describe("resolveCpuTurnOrder", () => {
+    it("returns 'first' when turnOrder is 'first' regardless of rng", () => {
+      expect(resolveCpuTurnOrder("first", () => 0)).toBe("first");
+      expect(resolveCpuTurnOrder("first", () => 0.99)).toBe("first");
+    });
+
+    it("returns 'second' when turnOrder is 'second' regardless of rng", () => {
+      expect(resolveCpuTurnOrder("second", () => 0)).toBe("second");
+      expect(resolveCpuTurnOrder("second", () => 0.99)).toBe("second");
+    });
+
+    it("resolves 'random' to 'first' when rng < 0.5 and 'second' when rng >= 0.5", () => {
+      expect(resolveCpuTurnOrder("random", () => 0)).toBe("first");
+      expect(resolveCpuTurnOrder("random", () => 0.4999)).toBe("first");
+      expect(resolveCpuTurnOrder("random", () => 0.5)).toBe("second");
+      expect(resolveCpuTurnOrder("random", () => 0.9999)).toBe("second");
+    });
   });
 });

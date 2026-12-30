@@ -25,7 +25,7 @@ describe("useCpuGame composable", () => {
   });
 
   it("pauses the 10-second turn timer until the first cell is opened", () => {
-    const cpuGame = useCpuGame({ id: "u1", name: "Operator" }, "normal", () => 0);
+    const cpuGame = useCpuGame({ id: "u1", name: "Operator" }, "normal", "first", () => 0);
     cpuGame.connect();
 
     expect(cpuGame.gameState.value?.turnStartedAt).toBe(0);
@@ -54,7 +54,7 @@ describe("useCpuGame composable", () => {
   });
 
   it("allows opening multiple safe cells within 10s, then switches to CPU with no penalty on timeout", () => {
-    const cpuGame = useCpuGame({ id: "u1", name: "Operator" }, "hard", () => 0);
+    const cpuGame = useCpuGame({ id: "u1", name: "Operator" }, "hard", "first", () => 0);
     cpuGame.connect();
 
     // Find at least one safe cell to open (if first happens to be bomb, turn switches immediately)
@@ -108,7 +108,7 @@ describe("useCpuGame composable", () => {
   });
 
   it("pauses timer for 1s turn banner on subsequent turns, then times out after 10s countdown", () => {
-    const cpuGame = useCpuGame({ id: "u1", name: "Operator" }, "normal", () => 0);
+    const cpuGame = useCpuGame({ id: "u1", name: "Operator" }, "normal", "first", () => 0);
     cpuGame.connect();
 
     // 1ターン目最初のマスを開けてタイマーを開始し、10秒経過で CPU ターンへ移行
@@ -157,5 +157,52 @@ describe("useCpuGame composable", () => {
     vi.advanceTimersByTime(15000);
     expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe(turnBefore);
     expect(cpuGame.gameState.value?.players[0].lives).toBe(livesBefore);
+  });
+
+  it("lets CPU take the first turn when turnOrder is 'second', starts 10s timer on CPU first open, and hands turn to player", () => {
+    const cpuGame = useCpuGame({ id: "u1", name: "Operator" }, "hard", "second", () => 0);
+    cpuGame.connect();
+
+    expect(cpuGame.gameState.value?.status).toBe("playing");
+    expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("cpu-ai");
+    expect(cpuGame.gameState.value?.yourPlayerId).toBe("u1");
+    expect(cpuGame.gameState.value?.turnStartedAt).toBe(0);
+
+    // プレイヤーは CPU のターン中にマスを開けられない
+    cpuGame.openCell(0, 0);
+    expect(cpuGame.gameState.value?.board[0][0].isOpen).toBe(false);
+
+    // 初回 1 秒のターンバナー表示中は CPU もまだ動かない
+    vi.advanceTimersByTime(1000);
+    expect(cpuGame.gameState.value?.board.flat().filter((c) => c.isOpen).length).toBe(0);
+
+    // バナー終了後、HARD 思考時間 (rng=0 -> 1600ms) 経過で CPU が初手を開封し、タイマー開始
+    vi.advanceTimersByTime(1600);
+    expect(cpuGame.gameState.value?.board.flat().filter((c) => c.isOpen).length).toBeGreaterThan(0);
+    expect(cpuGame.gameState.value?.turnStartedAt).toBeGreaterThan(0);
+
+    // CPU の初手開封から 10 秒以内（タイムアウトまたは被弾）に必ずプレイヤーへターンが渡る
+    for (let i = 0; i < 110; i++) {
+      const state = cpuGame.gameState.value;
+      if (!state || state.status !== "playing" || state.currentTurnPlayerId === "u1") {
+        break;
+      }
+      vi.advanceTimersByTime(100);
+    }
+    expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("u1");
+
+    cpuGame.disconnect();
+  });
+
+  it("randomly chooses first or second turn when turnOrder is 'random'", () => {
+    const firstGame = useCpuGame({ id: "u1", name: "Operator" }, "normal", "random", () => 0.1);
+    firstGame.connect();
+    expect(firstGame.gameState.value?.currentTurnPlayerId).toBe("u1");
+    firstGame.disconnect();
+
+    const secondGame = useCpuGame({ id: "u1", name: "Operator" }, "normal", "random", () => 0.9);
+    secondGame.connect();
+    expect(secondGame.gameState.value?.currentTurnPlayerId).toBe("cpu-ai");
+    secondGame.disconnect();
   });
 });
