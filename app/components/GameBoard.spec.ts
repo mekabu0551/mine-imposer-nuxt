@@ -537,4 +537,69 @@ describe("GameBoard Component", () => {
       expect(boardFrame.classes()).not.toContain("board-frame-pulse-red");
     });
   });
+
+  describe("Mobile Responsive Layout & Tap Action Mode", () => {
+    it("renders responsive full-width board frame and touch-friendly square cells", () => {
+      const gameState = createMockGameState();
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      const boardFrame = wrapper.find('[data-testid="board-frame"]');
+      expect(boardFrame.classes()).toContain("w-full");
+
+      const firstCell = wrapper.find('[data-testid="cell-0-0"]');
+      expect(firstCell.classes()).toContain("aspect-square");
+      expect(firstCell.classes()).toContain("touch-manipulation");
+      expect(firstCell.classes()).toContain("md:w-8");
+      expect(firstCell.classes()).toContain("md:h-8");
+    });
+
+    it("toggles between OPEN and FLAG tap modes so mobile users can flag and open cells by tapping", async () => {
+      const gameState = createMockGameState();
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      const openModeBtn = wrapper.find('[data-testid="action-mode-open-btn"]');
+      const flagModeBtn = wrapper.find('[data-testid="action-mode-flag-btn"]');
+      expect(openModeBtn.exists()).toBe(true);
+      expect(flagModeBtn.exists()).toBe(true);
+      expect(openModeBtn.attributes("aria-pressed")).toBe("true");
+      expect(flagModeBtn.attributes("aria-pressed")).toBe("false");
+
+      // FLAG モードに切替 -> タップ (click) で flag を emit し open は emit しない
+      await flagModeBtn.trigger("click");
+      expect(openModeBtn.attributes("aria-pressed")).toBe("false");
+      expect(flagModeBtn.attributes("aria-pressed")).toBe("true");
+
+      await wrapper.find('[data-testid="cell-3-4"]').trigger("click");
+      expect(wrapper.emitted("flag")).toBeTruthy();
+      expect(wrapper.emitted("flag")![0]).toEqual([{ row: 3, col: 4 }]);
+      expect(wrapper.emitted("open")).toBeFalsy();
+
+      // OPEN モードに戻す -> タップ (click) で open を emit
+      await openModeBtn.trigger("click");
+      expect(openModeBtn.attributes("aria-pressed")).toBe("true");
+      await wrapper.find('[data-testid="cell-5-6"]').trigger("click");
+      expect(wrapper.emitted("open")).toBeTruthy();
+      expect(wrapper.emitted("open")![0]).toEqual([{ row: 5, col: 6 }]);
+    });
+
+    it("keeps right-click flagging functional regardless of active tap mode", async () => {
+      const gameState = createMockGameState();
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      // OPEN モード中の右クリックで flag
+      await wrapper.find('[data-testid="cell-1-2"]').trigger("contextmenu");
+      expect(wrapper.emitted("flag")?.[0]).toEqual([{ row: 1, col: 2 }]);
+
+      // FLAG モード中の右クリックでも flag
+      await wrapper.find('[data-testid="action-mode-flag-btn"]').trigger("click");
+      await wrapper.find('[data-testid="cell-2-1"]').trigger("contextmenu");
+      expect(wrapper.emitted("flag")?.[1]).toEqual([{ row: 2, col: 1 }]);
+    });
+  });
 });

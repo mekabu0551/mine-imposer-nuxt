@@ -101,7 +101,7 @@ const ratingDiffColor = computed(() => {
 <template>
   <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
     <div
-      class="w-full max-w-lg bg-[#161B22] border-2 border-[#30363D] rounded-xl p-6 sm:p-8 shadow-2xl relative overflow-hidden font-sans crt-screen"
+      class="w-full max-w-lg bg-[#161B22] border-2 border-[#30363D] rounded-xl p-4 sm:p-8 shadow-2xl relative overflow-hidden font-sans crt-screen max-h-[92vh] overflow-y-auto"
     >
       <!-- Background tactical scan lines effect -->
       <div
@@ -122,7 +122,7 @@ const ratingDiffColor = computed(() => {
       <!-- Main Result Banner -->
       <div class="text-center my-4">
         <div
-          class="text-4xl sm:text-5xl font-black font-mono-crt tracking-widest inline-block px-8 py-3 rounded-lg border-2 bg-black/40"
+          class="text-3xl sm:text-5xl font-black font-mono-crt tracking-widest inline-block px-5 sm:px-8 py-2.5 sm:py-3 rounded-lg border-2 bg-black/40"
           data-testid="result-banner"
           :class="bannerColorClass"
         >
