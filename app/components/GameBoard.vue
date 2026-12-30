@@ -9,6 +9,7 @@ import {
   type PublicCell,
 } from "../../shared/game";
 import { useSound } from "../composables/useSound";
+import { DOUBLE_OPEN_WINDOW_MS, useSettings } from "../composables/useSettings";
 
 const { gameState } = defineProps<{
   gameState: PublicGameState;
@@ -30,6 +31,7 @@ const {
   playVictory,
   playDefeat,
 } = useSound();
+const { openCellMode, toggleOpenCellMode } = useSettings();
 
 const currentTime = ref(Date.now());
 const tapActionMode = ref<"open" | "flag">("open");
@@ -39,12 +41,22 @@ const p2ScorePop = ref(false);
 const showTurnBanner = ref(false);
 const turnBannerIsMine = ref(true);
 const turnBannerKey = ref(0);
+const pendingOpenCell = ref<{ row: number; col: number } | null>(null);
 
 let timerInterval: ReturnType<typeof setInterval> | null = null;
 let explosionTimeout: ReturnType<typeof setTimeout> | null = null;
 let p1PopTimeout: ReturnType<typeof setTimeout> | null = null;
 let p2PopTimeout: ReturnType<typeof setTimeout> | null = null;
 let turnBannerTimeout: ReturnType<typeof setTimeout> | null = null;
+let pendingOpenTimeout: ReturnType<typeof setTimeout> | null = null;
+
+const clearPendingOpen = () => {
+  if (pendingOpenTimeout) {
+    clearTimeout(pendingOpenTimeout);
+    pendingOpenTimeout = null;
+  }
+  pendingOpenCell.value = null;
+};
 
 const triggerTurnBanner = (isMine: boolean) => {
   turnBannerIsMine.value = isMine;
@@ -71,6 +83,7 @@ onUnmounted(() => {
   if (p1PopTimeout) clearTimeout(p1PopTimeout);
   if (p2PopTimeout) clearTimeout(p2PopTimeout);
   if (turnBannerTimeout) clearTimeout(turnBannerTimeout);
+  clearPendingOpen();
 });
 
 const remainingMs = computed(() => {
@@ -187,6 +200,7 @@ watch(
     if (gameState.status !== "playing") return;
     currentTime.value = Date.now();
     if (oldPlayerId !== undefined && newPlayerId !== oldPlayerId) {
+      clearPendingOpen();
       triggerTurnBanner(newPlayerId === gameState.yourPlayerId);
     } else if (oldTurnStartedAt === 0 && newTurnStartedAt > 0 && showTurnBanner.value) {
       showTurnBanner.value = false;
@@ -197,6 +211,10 @@ watch(
     }
   },
 );
+
+watch([openCellMode, tapActionMode], () => {
+  clearPendingOpen();
+});
 
 const isMyTurn = computed(() => {
   return gameState.currentTurnPlayerId === gameState.yourPlayerId;
@@ -254,17 +272,51 @@ const boardCols = computed(() => {
   return gameState.board[0]?.length || BOARD_SIZE;
 });
 
+const isPendingOpen = (cell: PublicCell) => {
+  return (
+    !cell.isOpen &&
+    pendingOpenCell.value !== null &&
+    pendingOpenCell.value.row === cell.row &&
+    pendingOpenCell.value.col === cell.col
+  );
+};
+
 const handleCellClick = (row: number, col: number) => {
   if (tapActionMode.value === "flag") {
+    clearPendingOpen();
     playFlag();
     emit("flag", { row, col });
     return;
   }
-  playOpen();
-  emit("open", { row, col });
+
+  if (openCellMode.value === "single") {
+    clearPendingOpen();
+    playOpen();
+    emit("open", { row, col });
+    return;
+  }
+
+  if (
+    pendingOpenCell.value &&
+    pendingOpenCell.value.row === row &&
+    pendingOpenCell.value.col === col
+  ) {
+    clearPendingOpen();
+    playOpen();
+    emit("open", { row, col });
+    return;
+  }
+
+  clearPendingOpen();
+  pendingOpenCell.value = { row, col };
+  pendingOpenTimeout = setTimeout(() => {
+    pendingOpenCell.value = null;
+    pendingOpenTimeout = null;
+  }, DOUBLE_OPEN_WINDOW_MS);
 };
 
 const handleCellContextMenu = (row: number, col: number) => {
+  clearPendingOpen();
   playFlag();
   emit("flag", { row, col });
 };
@@ -280,10 +332,13 @@ const getCellClasses = (cell: PublicCell) => {
   // 未開封
   const base =
     "bg-[#21262D] border border-[#30363D] hover:bg-[#30363D] hover:border-[#58A6FF]/60 cursor-pointer active:scale-95 cell-outset";
+  const pendingClass = isPendingOpen(cell)
+    ? " is-pending-open ring-2 ring-[#58A6FF] border-[#58A6FF] bg-[#58A6FF]/20"
+    : "";
   if (cell.isFlagged) {
-    return `${base} is-flagged bg-[#F1C40F]/10 border-[#F1C40F]/60`;
+    return `${base} is-flagged bg-[#F1C40F]/10 border-[#F1C40F]/60${pendingClass}`;
   }
-  return base;
+  return `${base}${pendingClass}`;
 };
 
 const getNeighborColorClass = (count: number) => {
@@ -518,7 +573,7 @@ const getNeighborColorClass = (count: number) => {
         </button>
       </div>
     </main>
-    <!-- タップ操作モード切替 (スマホ／タッチ操作用) & 操作ガイド & サウンドトグル -->
+    <!-- タップ操作モード切替 (スマホ／タッチ操作用) & 操作ガイド & 設定・サウンドトグル -->
     <footer
       class="mt-3 w-full text-[11px] font-mono-crt text-gray-500 tracking-wider flex flex-wrap items-center justify-between gap-2 sm:gap-4"
     >
@@ -554,27 +609,48 @@ const getNeighborColorClass = (count: number) => {
       </div>
       <div class="hidden md:flex items-center gap-6">
         <span>
-          [L-CLICK]: OPEN MINE CELL
+          {{
+            openCellMode === "double"
+              ? "[DBL-CLICK/TAP]: OPEN MINE CELL"
+              : "[CLICK/TAP]: OPEN MINE CELL"
+          }}
         </span>
         <span>
           [R-CLICK]: TOGGLE DEFUSE FLAG
         </span>
       </div>
-      <button
-        type="button"
-        class="flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] bg-[#161B22] hover:bg-[#30363D] border border-[#30363D] rounded text-xs font-mono-crt transition touch-manipulation"
-        :class="isMuted ? 'text-gray-500' : 'text-[#58A6FF]'"
-        :aria-pressed="isMuted"
-        data-testid="sound-toggle-btn"
-        title="Toggle Audio Feedback"
-        @click="toggleMute"
-      >
-        <VolumeXIcon v-if="isMuted" class="w-3.5 h-3.5" />
-        <Volume2Icon v-else class="w-3.5 h-3.5" />
-        <span>
-          {{ isMuted ? "AUDIO: OFF" : "AUDIO: ON" }}
-        </span>
-      </button>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] bg-[#161B22] hover:bg-[#30363D] border border-[#30363D] rounded text-xs font-mono-crt transition touch-manipulation"
+          :class="
+            openCellMode === 'double' ? 'text-[#3FB950] border-[#3FB950]/50' : 'text-[#58A6FF]'
+          "
+          :aria-pressed="openCellMode === 'double'"
+          data-testid="board-open-mode-toggle-btn"
+          title="Toggle Single/Double Click-Tap Open Mode"
+          @click="toggleOpenCellMode"
+        >
+          <span>
+            {{ openCellMode === "double" ? "OPEN: DOUBLE" : "OPEN: SINGLE" }}
+          </span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] bg-[#161B22] hover:bg-[#30363D] border border-[#30363D] rounded text-xs font-mono-crt transition touch-manipulation"
+          :class="isMuted ? 'text-gray-500' : 'text-[#58A6FF]'"
+          :aria-pressed="isMuted"
+          data-testid="sound-toggle-btn"
+          title="Toggle Audio Feedback"
+          @click="toggleMute"
+        >
+          <VolumeXIcon v-if="isMuted" class="w-3.5 h-3.5" />
+          <Volume2Icon v-else class="w-3.5 h-3.5" />
+          <span>
+            {{ isMuted ? "AUDIO: OFF" : "AUDIO: ON" }}
+          </span>
+        </button>
+      </div>
     </footer>
   </div>
 </template>

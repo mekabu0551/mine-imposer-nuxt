@@ -2,6 +2,7 @@
 import { ref, nextTick } from "vue";
 import { useUser } from "../composables/useUser";
 import { useSound } from "../composables/useSound";
+import { useSettings } from "../composables/useSettings";
 import { BOARD_SIZE } from "../../shared/game";
 import {
   User as UserIcon,
@@ -35,6 +36,7 @@ defineEmits<{
 
 const { user, updateUsername } = useUser();
 const { isMuted, toggleMute } = useSound();
+const { openCellMode, setOpenCellMode } = useSettings();
 
 const isEditing = ref(false);
 const editName = ref("");
@@ -249,6 +251,53 @@ const cancelEdit = () => {
                   {{ user.losses }}L
                 </span>
               </span>
+            </div>
+          </div>
+          <!-- 操作設定: シングル／ダブル開封切替 -->
+          <div class="mt-6 pt-5 border-t border-[#30363D]" data-testid="open-mode-settings">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono-crt text-gray-400 uppercase tracking-widest">
+                Cell Open Control
+              </span>
+              <span class="text-[11px] font-sans text-gray-500">
+                マスを開ける操作
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                class="px-3 py-2 rounded border text-left transition duration-200 touch-manipulation"
+                :class="openCellMode === 'single'
+                  ? 'bg-[#58A6FF]/15 border-[#58A6FF] text-[#58A6FF] crt-glow'
+                  : 'bg-[#0D1117] border-[#30363D] text-gray-400 hover:border-gray-500 hover:text-gray-200'"
+                :aria-pressed="openCellMode === 'single'"
+                data-testid="open-mode-single-btn"
+                @click="setOpenCellMode('single')"
+              >
+                <span class="block text-xs font-mono-crt font-bold uppercase">
+                  SINGLE
+                </span>
+                <span class="block text-[10px] font-sans opacity-80 mt-0.5">
+                  シングルクリック／タップ
+                </span>
+              </button>
+              <button
+                type="button"
+                class="px-3 py-2 rounded border text-left transition duration-200 touch-manipulation"
+                :class="openCellMode === 'double'
+                  ? 'bg-[#3FB950]/15 border-[#3FB950] text-[#3FB950] crt-glow-green'
+                  : 'bg-[#0D1117] border-[#30363D] text-gray-400 hover:border-gray-500 hover:text-gray-200'"
+                :aria-pressed="openCellMode === 'double'"
+                data-testid="open-mode-double-btn"
+                @click="setOpenCellMode('double')"
+              >
+                <span class="block text-xs font-mono-crt font-bold uppercase">
+                  DOUBLE
+                </span>
+                <span class="block text-[10px] font-sans opacity-80 mt-0.5">
+                  ダブルクリック／ダブルタップ
+                </span>
+              </button>
             </div>
           </div>
         </div>

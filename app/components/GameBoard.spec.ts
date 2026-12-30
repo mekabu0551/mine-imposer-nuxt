@@ -3,8 +3,17 @@ import { mount } from "@vue/test-utils";
 import GameBoard from "./GameBoard.vue";
 import { BOARD_SIZE, type PublicGameState } from "../../shared/game";
 import { resetSoundStateForTest } from "../composables/useSound";
+import {
+  DOUBLE_OPEN_WINDOW_MS,
+  resetSettingsForTest,
+  useSettings,
+} from "../composables/useSettings";
 
 describe("GameBoard Component", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetSettingsForTest();
+  });
   const createMockGameState = (): PublicGameState => ({
     board: Array.from({ length: BOARD_SIZE }, (_, r) =>
       Array.from({ length: BOARD_SIZE }, (_, c) => ({
@@ -600,6 +609,108 @@ describe("GameBoard Component", () => {
       await wrapper.find('[data-testid="action-mode-flag-btn"]').trigger("click");
       await wrapper.find('[data-testid="cell-2-1"]').trigger("contextmenu");
       expect(wrapper.emitted("flag")?.[1]).toEqual([{ row: 2, col: 1 }]);
+    });
+  });
+
+  describe("Open Cell Click/Tap Mode Setting (Single vs Double)", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      localStorage.clear();
+      resetSettingsForTest();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("opens cell on single click/tap when mode is single", async () => {
+      const { setOpenCellMode } = useSettings();
+      setOpenCellMode("single");
+
+      const gameState = createMockGameState();
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      await wrapper.find('[data-testid="cell-2-3"]').trigger("click");
+      expect(wrapper.emitted("open")).toHaveLength(1);
+      expect(wrapper.emitted("open")![0]).toEqual([{ row: 2, col: 3 }]);
+    });
+
+    it("requires two clicks/taps on the same cell within the window when mode is double", async () => {
+      const { setOpenCellMode } = useSettings();
+      setOpenCellMode("double");
+
+      const gameState = createMockGameState();
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      const targetCell = wrapper.find('[data-testid="cell-2-3"]');
+
+      // 1回目のクリック／タップでは開かず、待機状態ハイライトになる
+      await targetCell.trigger("click");
+      expect(wrapper.emitted("open")).toBeFalsy();
+      expect(targetCell.classes()).toContain("is-pending-open");
+
+      // 2回目のクリック／タップ（時間内）で開封される
+      vi.advanceTimersByTime(150);
+      await targetCell.trigger("click");
+      expect(wrapper.emitted("open")).toHaveLength(1);
+      expect(wrapper.emitted("open")![0]).toEqual([{ row: 2, col: 3 }]);
+      expect(targetCell.classes()).not.toContain("is-pending-open");
+    });
+
+    it("does not open if second click is on a different cell or after timeout in double mode", async () => {
+      const { setOpenCellMode } = useSettings();
+      setOpenCellMode("double");
+
+      const gameState = createMockGameState();
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      const cellA = wrapper.find('[data-testid="cell-1-1"]');
+      const cellB = wrapper.find('[data-testid="cell-1-2"]');
+
+      // セル A -> セル B と別セルを押しても開かない
+      await cellA.trigger("click");
+      await cellB.trigger("click");
+      expect(wrapper.emitted("open")).toBeFalsy();
+      expect(cellA.classes()).not.toContain("is-pending-open");
+      expect(cellB.classes()).toContain("is-pending-open");
+
+      // タイムアウト経過後にセル B をもう一度押しても 1 回目扱いとなり開かない
+      vi.advanceTimersByTime(DOUBLE_OPEN_WINDOW_MS + 50);
+      await wrapper.vm.$nextTick();
+      expect(cellB.classes()).not.toContain("is-pending-open");
+
+      await cellB.trigger("click");
+      expect(wrapper.emitted("open")).toBeFalsy();
+
+      // すぐにもう1回押すと開く
+      await cellB.trigger("click");
+      expect(wrapper.emitted("open")).toHaveLength(1);
+      expect(wrapper.emitted("open")![0]).toEqual([{ row: 1, col: 2 }]);
+    });
+
+    it("allows toggling single/double mode directly from GameBoard footer", async () => {
+      const gameState = createMockGameState();
+      const wrapper = mount(GameBoard, {
+        props: { gameState },
+      });
+
+      const toggleBtn = wrapper.find('[data-testid="board-open-mode-toggle-btn"]');
+      expect(toggleBtn.exists()).toBe(true);
+      expect(toggleBtn.text()).toContain("SINGLE");
+
+      await toggleBtn.trigger("click");
+      expect(toggleBtn.text()).toContain("DOUBLE");
+      expect(useSettings().openCellMode.value).toBe("double");
+
+      // ダブルモードに切り替わったので1回クリックでは開かない
+      await wrapper.find('[data-testid="cell-0-0"]').trigger("click");
+      expect(wrapper.emitted("open")).toBeFalsy();
     });
   });
 });
