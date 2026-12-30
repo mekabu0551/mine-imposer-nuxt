@@ -1,3 +1,5 @@
+export const BOARD_SIZE = 15;
+export const DEFAULT_BOMB_COUNT = 35;
 export const TURN_DURATION_MS = 10000;
 export const TURN_BANNER_DURATION_MS = 1000;
 
@@ -87,7 +89,7 @@ export class Game {
     p1Name: string,
     p2Id: string,
     p2Name: string,
-    private bombCount: number = 40,
+    private bombCount: number = DEFAULT_BOMB_COUNT,
     startTime: number = 0,
   ) {
     this.players = [
@@ -103,8 +105,8 @@ export class Game {
 
   private initializeBoard() {
     // 1. 空の盤面作成
-    this.board = Array.from({ length: 16 }, (_, r) =>
-      Array.from({ length: 16 }, (_, c) => ({
+    this.board = Array.from({ length: BOARD_SIZE }, (_, r) =>
+      Array.from({ length: BOARD_SIZE }, (_, c) => ({
         row: r,
         col: c,
         isBomb: false,
@@ -116,8 +118,8 @@ export class Game {
     // 2. 爆弾の配置
     let placed = 0;
     while (placed < this.bombCount) {
-      const r = Math.floor(Math.random() * 16);
-      const c = Math.floor(Math.random() * 16);
+      const r = Math.floor(Math.random() * BOARD_SIZE);
+      const c = Math.floor(Math.random() * BOARD_SIZE);
       if (!this.board[r][c].isBomb) {
         this.board[r][c].isBomb = true;
         placed++;
@@ -129,15 +131,15 @@ export class Game {
   }
 
   private recalculateNeighborBombs() {
-    for (let r = 0; r < 16; r++) {
-      for (let c = 0; c < 16; c++) {
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
         if (this.board[r][c].isBomb) continue;
         let count = 0;
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) {
             const nr = r + dr;
             const nc = c + dc;
-            if (nr >= 0 && nr < 16 && nc >= 0 && nc < 16) {
+            if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
               if (this.board[nr][nc].isBomb) count++;
             }
           }
@@ -160,8 +162,8 @@ export class Game {
     const bombsToRelocate: [number, number][] = [];
     const freeCellsOutside: [number, number][] = [];
 
-    for (let r = 0; r < 16; r++) {
-      for (let c = 0; c < 16; c++) {
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
         if (isProtected(r, c)) {
           if (this.board[r][c].isBomb) {
             bombsToRelocate.push([r, c]);
@@ -243,7 +245,9 @@ export class Game {
   ): { success: boolean; hitBomb: boolean } {
     if (this.status !== "playing") return { success: false, hitBomb: false };
     if (playerId !== this.currentTurnPlayerId) return { success: false, hitBomb: false };
-    if (row < 0 || row >= 16 || col < 0 || col >= 16) return { success: false, hitBomb: false };
+    if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) {
+      return { success: false, hitBomb: false };
+    }
 
     const cell = this.board[row][col];
     if (cell.isOpen) return { success: false, hitBomb: false };
@@ -295,7 +299,7 @@ export class Game {
             for (let dc = -1; dc <= 1; dc++) {
               const nr = r + dr;
               const nc = c + dc;
-              if (nr >= 0 && nr < 16 && nc >= 0 && nc < 16) {
+              if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
                 const neighbor = this.board[nr][nc];
                 const key = `${nr},${nc}`;
                 if (!neighbor.isOpen && !neighbor.isBomb && !visited.has(key)) {
@@ -413,7 +417,7 @@ export class Game {
 
   public toggleFlag(playerId: string, row: number, col: number) {
     if (this.status !== "playing") return;
-    if (row < 0 || row >= 16 || col < 0 || col >= 16) return;
+    if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) return;
 
     const cell = this.board[row][col];
     if (cell.isOpen) return;
@@ -439,8 +443,8 @@ export class Game {
   }
 
   private checkAllSafeOpened(): boolean {
-    for (let r = 0; r < 16; r++) {
-      for (let c = 0; c < 16; c++) {
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
         const cell = this.board[r][c];
         if (!cell.isBomb && !cell.isOpen) {
           return false;

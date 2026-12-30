@@ -1,4 +1,10 @@
-import { Game, TURN_DURATION_MS, type PublicGameState } from "../shared/game";
+import {
+  BOARD_SIZE,
+  DEFAULT_BOMB_COUNT,
+  Game,
+  TURN_DURATION_MS,
+  type PublicGameState,
+} from "../shared/game";
 import { saveMatchResult, type SavedMatchResult } from "./db/matchRepository";
 
 interface SessionMeta {
@@ -13,9 +19,9 @@ function isValidCoordinate(row: unknown, col: unknown): row is number {
     Number.isInteger(row) &&
     Number.isInteger(col) &&
     row >= 0 &&
-    row < 16 &&
+    row < BOARD_SIZE &&
     col >= 0 &&
-    col < 16
+    col < BOARD_SIZE
   );
 }
 
@@ -153,7 +159,7 @@ export class MineImposerGame {
 
     if (this.joinedPlayers.length === 2 && !this.game) {
       const [p1, p2] = this.joinedPlayers;
-      this.game = new Game(p1.id, p1.name, p2.id, p2.name, 40);
+      this.game = new Game(p1.id, p1.name, p2.id, p2.name, DEFAULT_BOMB_COUNT);
       this.turnStartTime = 0;
       this.broadcastState();
     } else if (this.game) {
@@ -168,8 +174,8 @@ export class MineImposerGame {
     } else {
       // 1人目: 待機状態
       const waitingState: PublicGameState = {
-        board: Array.from({ length: 16 }, (_, r) =>
-          Array.from({ length: 16 }, (_, c) => ({
+        board: Array.from({ length: BOARD_SIZE }, (_, r) =>
+          Array.from({ length: BOARD_SIZE }, (_, c) => ({
             row: r,
             col: c,
             isOpen: false,
@@ -198,7 +204,7 @@ export class MineImposerGame {
       this.sendError(
         ws,
         "INVALID_COORDINATES",
-        "Cell coordinates must be integers between 0 and 15",
+        `Cell coordinates must be integers between 0 and ${BOARD_SIZE - 1}`,
       );
       return;
     }
@@ -228,7 +234,7 @@ export class MineImposerGame {
       this.sendError(
         ws,
         "INVALID_COORDINATES",
-        "Cell coordinates must be integers between 0 and 15",
+        `Cell coordinates must be integers between 0 and ${BOARD_SIZE - 1}`,
       );
       return;
     }

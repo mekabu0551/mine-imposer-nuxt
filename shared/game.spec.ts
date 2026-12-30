@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { Game } from "./game";
+import { BOARD_SIZE, DEFAULT_BOMB_COUNT, Game } from "./game";
 
 describe("Game core logic", () => {
   let game: Game;
@@ -7,24 +7,29 @@ describe("Game core logic", () => {
   const p2Id = "player2";
 
   beforeEach(() => {
-    // 16x16, 40本の爆弾でゲームを初期化
-    game = new Game(p1Id, "Alice", p2Id, "Bob", 40);
+    // 15x15, 35個の爆弾でゲームを初期化
+    game = new Game(p1Id, "Alice", p2Id, "Bob");
+  });
+
+  it("should expose 15x15 board size and density-matched default bomb count", () => {
+    expect(BOARD_SIZE).toBe(15);
+    expect(DEFAULT_BOMB_COUNT).toBe(35);
   });
 
   it("should initialize game state correctly", () => {
     const state = game.getState();
     expect(state.status).toBe("playing");
-    expect(state.board.length).toBe(16);
-    expect(state.board[0].length).toBe(16);
+    expect(state.board.length).toBe(BOARD_SIZE);
+    expect(state.board[0].length).toBe(BOARD_SIZE);
 
-    // 爆弾の総数が40個であることを確認
+    // 爆弾の総数が35個であることを確認
     let bombCount = 0;
-    for (let r = 0; r < 16; r++) {
-      for (let c = 0; c < 16; c++) {
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
         if (state.board[r][c].isBomb) bombCount++;
       }
     }
-    expect(bombCount).toBe(40);
+    expect(bombCount).toBe(DEFAULT_BOMB_COUNT);
 
     // プレイヤーの初期化確認
     expect(state.players[0].id).toBe(p1Id);
@@ -42,8 +47,8 @@ describe("Game core logic", () => {
 
   it("should calculate neighbor bombs correctly", () => {
     // 固定の盤面を作ってテストするために、モックの盤面を設定できるメソッドを用意する
-    const mockBoard = Array.from({ length: 16 }, (_, r) =>
-      Array.from({ length: 16 }, (_, c) => ({
+    const mockBoard = Array.from({ length: BOARD_SIZE }, (_, r) =>
+      Array.from({ length: BOARD_SIZE }, (_, c) => ({
         row: r,
         col: c,
         isBomb: false,
@@ -67,8 +72,8 @@ describe("Game core logic", () => {
   });
 
   it("should handle opening a safe cell and alternating turn", () => {
-    const mockBoard = Array.from({ length: 16 }, (_, r) =>
-      Array.from({ length: 16 }, (_, c) => ({
+    const mockBoard = Array.from({ length: BOARD_SIZE }, (_, r) =>
+      Array.from({ length: BOARD_SIZE }, (_, c) => ({
         row: r,
         col: c,
         isBomb: false,
@@ -105,14 +110,14 @@ describe("Game core logic", () => {
   });
 
   it("should guarantee the very first open never hits a bomb, opens multiple cells via 0-cascade, and preserves bomb count", () => {
-    const freshGame = new Game(p1Id, "P1", p2Id, "P2", 40);
+    const freshGame = new Game(p1Id, "P1", p2Id, "P2", DEFAULT_BOMB_COUNT);
     const board = freshGame.getState().board;
 
     // ランダム生成された盤面から意図的に爆弾マスを探す
     let bombRow = -1;
     let bombCol = -1;
-    for (let r = 0; r < 16; r++) {
-      for (let c = 0; c < 16; c++) {
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
         if (board[r][c].isBomb) {
           bombRow = r;
           bombCol = c;
@@ -140,14 +145,22 @@ describe("Game core logic", () => {
     const openedCellsCount = afterState.board.flat().filter((c) => c.isOpen).length;
     expect(openedCellsCount).toBeGreaterThanOrEqual(4);
 
-    // 盤面全体の爆弾総数は 40 個のまま維持されていること
+    // 盤面全体の爆弾総数は 35 個のまま維持されていること
     const totalBombs = afterState.board.flat().filter((c) => c.isBomb).length;
-    expect(totalBombs).toBe(40);
+    expect(totalBombs).toBe(DEFAULT_BOMB_COUNT);
+  });
+
+  it("should reject out-of-bounds coordinates for 15x15 board", () => {
+    expect(game.openCell(p1Id, BOARD_SIZE, 0)).toEqual({ success: false, hitBomb: false });
+    expect(game.openCell(p1Id, 0, BOARD_SIZE)).toEqual({ success: false, hitBomb: false });
+
+    game.toggleFlag(p1Id, BOARD_SIZE, 0);
+    expect(game.getState().flags[p1Id]).toEqual([]);
   });
 
   it("should handle opening a bomb cell, losing life, and alternating turn", () => {
-    const mockBoard = Array.from({ length: 16 }, (_, r) =>
-      Array.from({ length: 16 }, (_, c) => ({
+    const mockBoard = Array.from({ length: BOARD_SIZE }, (_, r) =>
+      Array.from({ length: BOARD_SIZE }, (_, c) => ({
         row: r,
         col: c,
         isBomb: false,
@@ -171,8 +184,8 @@ describe("Game core logic", () => {
   });
 
   it("should trigger cascade open for neighbor-0 cells", () => {
-    const mockBoard = Array.from({ length: 16 }, (_, r) =>
-      Array.from({ length: 16 }, (_, c) => ({
+    const mockBoard = Array.from({ length: BOARD_SIZE }, (_, r) =>
+      Array.from({ length: BOARD_SIZE }, (_, c) => ({
         row: r,
         col: c,
         isBomb: false,
@@ -201,8 +214,8 @@ describe("Game core logic", () => {
     expect(state.players[0].score).toBe(1);
     // ただし盤面は複数マス開いていること
     let openCount = 0;
-    for (let r = 0; r < 16; r++) {
-      for (let c = 0; c < 16; c++) {
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
         if (state.board[r][c].isOpen) openCount++;
       }
     }
@@ -221,8 +234,8 @@ describe("Game core logic", () => {
   });
 
   it("should win by knockout when opponent lives reach 0", () => {
-    const mockBoard = Array.from({ length: 16 }, (_, r) =>
-      Array.from({ length: 16 }, (_, c) => ({
+    const mockBoard = Array.from({ length: BOARD_SIZE }, (_, r) =>
+      Array.from({ length: BOARD_SIZE }, (_, c) => ({
         row: r,
         col: c,
         isBomb: false,
@@ -255,8 +268,8 @@ describe("Game core logic", () => {
   });
 
   it("should win by score when all safe cells are opened", () => {
-    const mockBoard = Array.from({ length: 16 }, (_, r) =>
-      Array.from({ length: 16 }, (_, c) => ({
+    const mockBoard = Array.from({ length: BOARD_SIZE }, (_, r) =>
+      Array.from({ length: BOARD_SIZE }, (_, c) => ({
         row: r,
         col: c,
         isBomb: false,
@@ -268,11 +281,11 @@ describe("Game core logic", () => {
     mockBoard[0][0].isBomb = true;
     game.setMockBoard(mockBoard);
 
-    // すべての安全なマスを開ける (255個)
+    // すべての安全なマスを開ける (224個)
     // p1 と p2 で交互に開けていく
     let turnPlayer = p1Id;
-    for (let r = 0; r < 16; r++) {
-      for (let c = 0; c < 16; c++) {
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
         if (r === 0 && c === 0) continue; // 爆弾は避ける
         game.openCell(turnPlayer, r, c);
         turnPlayer = turnPlayer === p1Id ? p2Id : p1Id;
@@ -284,8 +297,8 @@ describe("Game core logic", () => {
   });
 
   it("should conceal bomb positions and opponent flags in getPublicState (Anti-Cheat)", () => {
-    const mockBoard = Array.from({ length: 16 }, (_, r) =>
-      Array.from({ length: 16 }, (_, c) => ({
+    const mockBoard = Array.from({ length: BOARD_SIZE }, (_, r) =>
+      Array.from({ length: BOARD_SIZE }, (_, c) => ({
         row: r,
         col: c,
         isBomb: false,
@@ -333,8 +346,8 @@ describe("Game core logic", () => {
   describe("applyCommit logic", () => {
     it("should sequentially apply valid actions in a commit", () => {
       const now = Date.now();
-      const mockBoard = Array.from({ length: 16 }, (_, r) =>
-        Array.from({ length: 16 }, (_, c) => ({
+      const mockBoard = Array.from({ length: BOARD_SIZE }, (_, r) =>
+        Array.from({ length: BOARD_SIZE }, (_, c) => ({
           row: r,
           col: c,
           isBomb: false,
@@ -387,8 +400,8 @@ describe("Game core logic", () => {
 
     it("should halt actions immediately upon hitting a bomb in commit", () => {
       const now = Date.now();
-      const mockBoard = Array.from({ length: 16 }, (_, r) =>
-        Array.from({ length: 16 }, (_, c) => ({
+      const mockBoard = Array.from({ length: BOARD_SIZE }, (_, r) =>
+        Array.from({ length: BOARD_SIZE }, (_, c) => ({
           row: r,
           col: c,
           isBomb: false,
@@ -492,8 +505,8 @@ describe("Game core logic", () => {
     });
 
     it("should start turnStartedAt on first open, keep it on subsequent safe opens, and reset on bomb turn switch", () => {
-      const mockBoard = Array.from({ length: 16 }, (_, r) =>
-        Array.from({ length: 16 }, (_, c) => ({
+      const mockBoard = Array.from({ length: BOARD_SIZE }, (_, r) =>
+        Array.from({ length: BOARD_SIZE }, (_, c) => ({
           row: r,
           col: c,
           isBomb: false,

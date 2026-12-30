@@ -2,6 +2,7 @@
 import { ref, nextTick } from "vue";
 import { useUser } from "../composables/useUser";
 import { useSound } from "../composables/useSound";
+import { BOARD_SIZE } from "../../shared/game";
 import {
   User as UserIcon,
   Edit3 as Edit3Icon,
@@ -265,7 +266,7 @@ const cancelEdit = () => {
             </h2>
           </div>
           <p class="text-xs md:text-sm text-gray-400 font-sans leading-relaxed mb-6">
-            対戦相手と共有の16x16爆発物フィールドへアクセスします。
+            対戦相手と共有の{{ BOARD_SIZE }}x{{ BOARD_SIZE }}爆発物フィールドへアクセスします。
             安全にマスを開放してスコアを稼ぐか、相手を誘い込んでノックアウトさせる必要があります。制限時間は1ターン10秒です。
           </p>
           <!-- モード選択ボタン -->

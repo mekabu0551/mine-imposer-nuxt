@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import { MineImposerGame } from "./gameServer";
-import type { PublicGameState } from "../shared/game";
+import { BOARD_SIZE, type PublicGameState } from "../shared/game";
 
 // テスト用 WebSocket モック
 class MockWebSocket {
@@ -170,8 +170,8 @@ describe("MineImposerGame Durable Object", () => {
     clientWs2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
 
     // テスト用に決定論的なモック盤面を設定
-    const mockBoard = Array.from({ length: 16 }, (_, r) =>
-      Array.from({ length: 16 }, (_, c) => ({
+    const mockBoard = Array.from({ length: BOARD_SIZE }, (_, r) =>
+      Array.from({ length: BOARD_SIZE }, (_, c) => ({
         row: r,
         col: c,
         isBomb: false,
@@ -180,7 +180,7 @@ describe("MineImposerGame Durable Object", () => {
       })),
     );
     mockBoard[0][1].isBomb = true; // (0,1) が爆弾なので (0,0) は 1 となり連鎖しない
-    mockBoard[15][15].isBomb = true;
+    mockBoard[BOARD_SIZE - 1][BOARD_SIZE - 1].isBomb = true;
     gameServer.getGame()!.setMockBoard(mockBoard);
 
     // p1 が commit を送信
@@ -319,8 +319,8 @@ describe("MineImposerGame Durable Object", () => {
       vi.advanceTimersByTime(500);
       const mockBoard = gameServer.getGame()!.getState().board;
       let unopenedSafe: [number, number] | null = null;
-      for (let r = 0; r < 16; r++) {
-        for (let c = 0; c < 16; c++) {
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
           if (!mockBoard[r][c].isOpen && !mockBoard[r][c].isBomb) {
             unopenedSafe = [r, c];
             break;
@@ -487,8 +487,8 @@ describe("MineImposerGame Durable Object", () => {
       // 初手は安全保証のため、まず安全マスを1つ開けてから2手目で爆弾を踏ませる
       let safeRow = -1;
       let safeCol = -1;
-      for (let r = 0; r < 16; r++) {
-        for (let c = 0; c < 16; c++) {
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
           if (!internalState.board[r][c].isBomb) {
             safeRow = r;
             safeCol = c;
@@ -501,8 +501,8 @@ describe("MineImposerGame Durable Object", () => {
 
       let bombRow = -1;
       let bombCol = -1;
-      for (let r = 0; r < 16; r++) {
-        for (let c = 0; c < 16; c++) {
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
           if (internalState.board[r][c].isBomb) {
             bombRow = r;
             bombCol = c;
@@ -585,7 +585,7 @@ describe("MineImposerGame Durable Object", () => {
       expect(msg.type).toBe("state");
       const allCells = msg.state.board.flat();
       const unopenedCells = allCells.filter((c: any) => !c.isOpen);
-      expect(unopenedCells.length).toBe(256);
+      expect(unopenedCells.length).toBe(BOARD_SIZE * BOARD_SIZE);
       for (const cell of unopenedCells) {
         expect("isBomb" in cell).toBe(false);
         expect("neighborBombs" in cell).toBe(false);
@@ -621,6 +621,10 @@ describe("MineImposerGame Durable Object", () => {
       c2.send(JSON.stringify({ type: "join", playerId: "p2", playerName: "Bob" }));
 
       c1.send(JSON.stringify({ type: "open", row: -1, col: 99 }));
+      expect(s1.getLastMessage().type).toBe("error");
+      expect(s1.getLastMessage().code).toBe("INVALID_COORDINATES");
+
+      c1.send(JSON.stringify({ type: "open", row: BOARD_SIZE, col: 0 }));
       expect(s1.getLastMessage().type).toBe("error");
       expect(s1.getLastMessage().code).toBe("INVALID_COORDINATES");
 
