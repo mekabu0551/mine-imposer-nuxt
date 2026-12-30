@@ -221,11 +221,35 @@ describe("App.vue integration", () => {
     expect(wrapper.findComponent({ name: "CpuMatchModal" }).exists()).toBe(true);
 
     const cpuModal = wrapper.findComponent({ name: "CpuMatchModal" });
-    await cpuModal.vm.$emit("select", "normal");
+    await cpuModal.vm.$emit("select", "normal", "first");
 
     expect(wrapper.findComponent({ name: "CpuMatchModal" }).exists()).toBe(false);
     expect(wrapper.findComponent({ name: "GameBoard" }).exists()).toBe(true);
     expect(wrapper.text()).toContain("CPU [TACTICIAN]");
+    expect(wrapper.text()).toContain("YOUR TURN");
+
+    wrapper.unmount();
+  });
+
+  it("starts local CPU match with CPU going first when turnOrder is 'second'", async () => {
+    const wrapper = mount(App);
+    const homeScreen = wrapper.findComponent({ name: "HomeScreen" });
+    await homeScreen.vm.$emit("select-mode", "cpu");
+
+    const cpuModal = wrapper.findComponent({ name: "CpuMatchModal" });
+    await cpuModal.vm.$emit("select", "hard", "second");
+
+    expect(wrapper.findComponent({ name: "CpuMatchModal" }).exists()).toBe(false);
+    expect(wrapper.findComponent({ name: "GameBoard" }).exists()).toBe(true);
+    expect(wrapper.text()).toContain("CPU [EXPERT]");
+    expect(wrapper.text()).toContain("OPPONENT TURN");
+
+    // ホームに戻って再度 CPU モーダルを開いた際、前回選択した turnOrder が引き継がれる
+    await wrapper.find('[data-testid="return-home-btn"]').trigger("click");
+    await wrapper.findComponent({ name: "HomeScreen" }).vm.$emit("select-mode", "cpu");
+    const reopenedModal = wrapper.findComponent({ name: "CpuMatchModal" });
+    expect(reopenedModal.exists()).toBe(true);
+    expect(reopenedModal.props("initialTurnOrder")).toBe("second");
 
     wrapper.unmount();
   });

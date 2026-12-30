@@ -45,4 +45,35 @@ test.describe("CPU Match (VS AI) E2E", () => {
     await page.getByTestId("return-home-btn").click();
     await expect(page.locator("h1")).toHaveText("Mine Imposer");
   });
+
+  test("allows selecting second turn (CPU goes first) and random turn order", async ({ page }) => {
+    await page.goto("/");
+    await page.locator('html[data-hydrated="true"]').waitFor();
+
+    await page.getByTestId("cpu-match-btn").click();
+    await expect(page.getByTestId("cpu-match-modal")).toBeVisible();
+
+    // ランダム・後攻の選択肢が切り替えられることを確認
+    await page.getByTestId("cpu-order-random").click();
+    await expect(page.getByTestId("cpu-order-random")).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByTestId("cpu-order-second").click();
+    await expect(page.getByTestId("cpu-order-second")).toHaveAttribute("aria-pressed", "true");
+
+    // 後攻 + HARD で開始 -> CPU 先攻 (OPPONENT TURN) で開始し、自動で CPU が盤面を開封する
+    await page.getByTestId("cpu-diff-hard").click();
+
+    await expect(page.getByTestId("game-board-root")).toBeVisible();
+    await expect(page.getByTestId("turn-banner")).toContainText("OPPONENT TURN");
+
+    // CPU が初手を開封して開封済みセルが 1 つ以上になることを確認
+    await expect
+      .poll(async () => page.locator('[data-testid^="cell-"][disabled]').count(), {
+        timeout: 10000,
+      })
+      .toBeGreaterThanOrEqual(1);
+
+    await page.getByTestId("return-home-btn").click();
+    await expect(page.locator("h1")).toHaveText("Mine Imposer");
+  });
 });

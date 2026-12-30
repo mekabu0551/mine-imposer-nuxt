@@ -1,13 +1,61 @@
 <script setup lang="ts">
-import { Cpu as CpuIcon, X as XIcon } from "@lucide/vue";
-import { CPU_PROFILES, type CpuDifficulty } from "../../shared/cpuPlayer";
+import { computed, ref, watch } from "vue";
+import { Cpu as CpuIcon, Dices as DicesIcon, X as XIcon } from "@lucide/vue";
+import { CPU_PROFILES, type CpuDifficulty, type CpuTurnOrder } from "../../shared/cpuPlayer";
+
+const { initialTurnOrder = "first" } = defineProps<{
+  initialTurnOrder?: CpuTurnOrder;
+}>();
 
 const emit = defineEmits<{
-  (e: "select", difficulty: CpuDifficulty): void;
+  (e: "select", difficulty: CpuDifficulty, turnOrder: CpuTurnOrder): void;
   (e: "close"): void;
 }>();
 
+const selectedTurnOrder = ref<CpuTurnOrder>(initialTurnOrder);
+
+watch(
+  () => initialTurnOrder,
+  (val) => {
+    selectedTurnOrder.value = val;
+  },
+);
+
 const difficulties: CpuDifficulty[] = ["easy", "normal", "hard"];
+
+const turnOrderOptions: {
+  value: CpuTurnOrder;
+  label: string;
+  sublabel: string;
+  description: string;
+  activeClass: string;
+}[] = [
+  {
+    value: "first",
+    label: "先攻",
+    sublabel: "FIRST",
+    description: "あなたが1ターン目（先攻）で開始します。",
+    activeClass: "bg-[#3FB950]/20 border-[#3FB950] text-[#3FB950] crt-glow-green",
+  },
+  {
+    value: "second",
+    label: "後攻",
+    sublabel: "SECOND",
+    description: "CPU が1ターン目（先攻）で開始します。",
+    activeClass: "bg-[#F1C40F]/20 border-[#F1C40F] text-[#F1C40F] crt-glow-amber",
+  },
+  {
+    value: "random",
+    label: "ランダム",
+    sublabel: "RANDOM",
+    description: "先攻・後攻をランダムに決定して開始します。",
+    activeClass: "bg-[#58A6FF]/20 border-[#58A6FF] text-[#58A6FF]",
+  },
+];
+
+const selectedTurnOrderDescription = computed(() => {
+  return turnOrderOptions.find((opt) => opt.value === selectedTurnOrder.value)?.description ?? "";
+});
 
 const badgeColor = (difficulty: CpuDifficulty) => {
   switch (difficulty) {
@@ -48,10 +96,48 @@ const badgeColor = (difficulty: CpuDifficulty) => {
       </div>
 
       <p class="text-xs text-gray-400 font-sans mb-4 leading-relaxed">
-        対戦する AI オペレーターの難易度を選択してください。オフライン・非ランク戦で即座に訓練を開始できます。
+        先攻・後攻と AI オペレーターの難易度を選択してください。オフライン・非ランク戦で即座に訓練を開始できます。
       </p>
 
+      <!-- 先攻・後攻選択 -->
+      <div class="mb-5">
+        <div class="text-[11px] font-mono-crt text-gray-400 uppercase tracking-widest mb-2">
+          TURN ORDER // 先攻・後攻
+        </div>
+        <div class="grid grid-cols-3 gap-2" data-testid="cpu-turn-order-group">
+          <button
+            v-for="opt in turnOrderOptions"
+            :key="opt.value"
+            type="button"
+            class="flex flex-col items-center justify-center py-2.5 px-2 rounded-lg border font-mono-crt transition duration-200 cell-outset"
+            :class="selectedTurnOrder === opt.value
+              ? opt.activeClass
+              : 'bg-[#0D1117] border-[#30363D] text-gray-400 hover:text-gray-200 hover:border-gray-500'"
+            :aria-pressed="selectedTurnOrder === opt.value"
+            :data-testid="`cpu-order-${opt.value}`"
+            @click="selectedTurnOrder = opt.value"
+          >
+            <span class="flex items-center gap-1 text-xs font-bold">
+              <DicesIcon v-if="opt.value === 'random'" class="w-3.5 h-3.5" />
+              {{ opt.label }}
+            </span>
+            <span class="text-[10px] tracking-wider opacity-80 mt-0.5">
+              {{ opt.sublabel }}
+            </span>
+          </button>
+        </div>
+        <p
+          class="mt-1.5 text-[11px] text-gray-400 font-sans"
+          data-testid="cpu-turn-order-description"
+        >
+          {{ selectedTurnOrderDescription }}
+        </p>
+      </div>
+
       <!-- 難易度選択ボタン -->
+      <div class="text-[11px] font-mono-crt text-gray-400 uppercase tracking-widest mb-2">
+        AI DIFFICULTY // 難易度を選択して開始
+      </div>
       <div class="flex flex-col gap-3">
         <button
           v-for="diff in difficulties"
@@ -60,7 +146,7 @@ const badgeColor = (difficulty: CpuDifficulty) => {
           class="w-full flex items-center justify-between p-3.5 bg-[#0D1117] hover:bg-[#30363D] border rounded-lg transition duration-200 text-left cell-outset"
           :class="badgeColor(diff)"
           :data-testid="`cpu-diff-${diff}`"
-          @click="emit('select', diff)"
+          @click="emit('select', diff, selectedTurnOrder)"
         >
           <span class="block">
             <span class="block text-sm font-bold font-mono-crt uppercase">

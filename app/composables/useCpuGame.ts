@@ -1,6 +1,7 @@
 import { ref, getCurrentScope, onScopeDispose } from "vue";
 import {
   DEFAULT_BOMB_COUNT,
+  TURN_BANNER_DURATION_MS,
   Game,
   type PublicGameState,
   type ActionLogItem,
@@ -8,8 +9,10 @@ import {
 import {
   chooseCpuMove,
   getCpuThinkDelayMs,
+  resolveCpuTurnOrder,
   CPU_PROFILES,
   type CpuDifficulty,
+  type CpuTurnOrder,
 } from "../../shared/cpuPlayer";
 import type { GamePlayerInfo } from "./useGameSocket";
 
@@ -18,6 +21,7 @@ const CPU_PLAYER_ID = "cpu-ai";
 export function useCpuGame(
   player: GamePlayerInfo,
   difficulty: CpuDifficulty = "normal",
+  turnOrder: CpuTurnOrder = "first",
   rng: () => number = Math.random,
 ) {
   const gameState = ref<PublicGameState | null>(null);
@@ -83,7 +87,10 @@ export function useCpuGame(
       return;
     }
 
-    const bannerWaitMs = Math.max(0, state.turnStartedAt - Date.now());
+    const bannerWaitMs =
+      state.turnStartedAt === 0
+        ? TURN_BANNER_DURATION_MS
+        : Math.max(0, state.turnStartedAt - Date.now());
     const delay = bannerWaitMs + getCpuThinkDelayMs(difficulty, rng);
     cpuMoveTimer = setTimeout(() => {
       if (!game) return;
@@ -94,6 +101,7 @@ export function useCpuGame(
 
       // 公正に CPU 視点の公開盤面のみを参照して手を決定
       const prevTurnPlayerId = current.currentTurnPlayerId;
+      const prevTurnStartedAt = current.turnStartedAt;
       const cpuPublicState = game.getPublicState(CPU_PLAYER_ID);
       const move = chooseCpuMove(cpuPublicState.board, difficulty, rng);
       const actionNow = Date.now();
@@ -109,6 +117,9 @@ export function useCpuGame(
         if (nextState.currentTurnPlayerId !== prevTurnPlayerId) {
           // 爆弾等でターン交代した場合のみタイマーをリセット（バナー1秒＋10秒）
           scheduleTurnTimer(actionNow);
+        } else if (prevTurnStartedAt === 0 && nextState.turnStartedAt > 0) {
+          // CPU先攻の1ターン目最初のマスを開けた瞬間に 10 秒タイマーを開始
+          scheduleTurnTimer(actionNow);
         }
         maybeScheduleCpuTurn();
       } else {
@@ -120,7 +131,11 @@ export function useCpuGame(
   const connect = () => {
     clearTimers();
     const cpuProfile = CPU_PROFILES[difficulty];
-    game = new Game(player.id, player.name, CPU_PLAYER_ID, cpuProfile.name, DEFAULT_BOMB_COUNT);
+    const resolvedOrder = resolveCpuTurnOrder(turnOrder, rng);
+    game =
+      resolvedOrder === "second"
+        ? new Game(CPU_PLAYER_ID, cpuProfile.name, player.id, player.name, DEFAULT_BOMB_COUNT)
+        : new Game(player.id, player.name, CPU_PLAYER_ID, cpuProfile.name, DEFAULT_BOMB_COUNT);
     isConnected.value = true;
     error.value = null;
     syncState();
