@@ -18,10 +18,10 @@
     "fmt:check": "vize fmt --check"
   },
   "dependencies": {
-    "@lucide/vue": "^1.90.0",
+    "@lucide/vue": "^1.95.0",
     "nuxt": "^4.7.1",
-    "vue": "^3.5.47",
-    "vue-router": "^5.7.1"
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.6"
   },
   "devEngines": {
     "packageManager": {
