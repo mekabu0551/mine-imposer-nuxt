@@ -1,3 +1,6 @@
+export const TURN_DURATION_MS = 10000;
+export const TURN_BANNER_DURATION_MS = 1000;
+
 export interface Cell {
   row: number;
   col: number;
@@ -73,7 +76,7 @@ export class Game {
   private status: "waiting" | "playing" | "finished" = "playing";
   private flags: { [playerId: string]: string[] } = {};
   private turnStartedAt: number;
-  private turnDurationMs: number = 10000;
+  private turnDurationMs: number = TURN_DURATION_MS;
   private hasOpenedInTurn: boolean = false;
   private hasAnyCellOpened: boolean = false;
   private allowFirstMoveBomb: boolean = false;
@@ -334,7 +337,7 @@ export class Game {
   public applyCommit(
     payload: CommitPayload,
     serverTurnStartTime: number,
-    timeLimitMs: number = 10000,
+    timeLimitMs: number = TURN_DURATION_MS,
     marginMs: number = 2000,
   ): CommitResult {
     if (this.status !== "playing") {
@@ -430,7 +433,8 @@ export class Game {
   private switchTurn(timestamp: number = Date.now()) {
     this.currentTurnPlayerId =
       this.currentTurnPlayerId === this.players[0].id ? this.players[1].id : this.players[0].id;
-    this.turnStartedAt = timestamp;
+    // ターン切替バナー表示中は時計を進めないため、表示時間分だけ開始時刻を先送りする
+    this.turnStartedAt = timestamp + TURN_BANNER_DURATION_MS;
     this.hasOpenedInTurn = false;
   }
 

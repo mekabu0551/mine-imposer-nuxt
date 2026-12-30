@@ -270,14 +270,16 @@ describe("MineImposerGame Durable Object", () => {
       const afterOpenMsg = serverWs1.getLastMessage();
       expect(afterOpenMsg.state.turnStartedAt).toBeGreaterThan(0);
 
-      // 開封から10秒後にノーペナルティで p2 へ交代
+      // 開封から10秒後にノーペナルティで p2 へ交代し、バナー表示1秒分だけ開始時刻が先送りされる
+      const beforeSwitch = Date.now();
       vi.advanceTimersByTime(10000);
       const switchedMsg = serverWs1.getLastMessage();
       expect(switchedMsg.state.currentTurnPlayerId).toBe("p2");
       expect(switchedMsg.state.players[0].lives).toBe(3);
+      expect(switchedMsg.state.turnStartedAt).toBe(beforeSwitch + 10000 + 1000);
     });
 
-    it("should automatically timeout turn after 10 seconds, deduct life, and switch turn", async () => {
+    it("should pause timer during 1s turn banner on subsequent turns, allow opening during banner, and timeout after 11s total", async () => {
       const [clientWs1, serverWs1] = createMockWebSocketPair();
       const [clientWs2, serverWs2] = createMockWebSocketPair();
 
@@ -296,8 +298,13 @@ describe("MineImposerGame Durable Object", () => {
       expect(p2TurnMsg.state.players[0].lives).toBe(3);
       expect(p2TurnMsg.state.players[1].lives).toBe(3);
 
-      // p2 が開封せず 10 秒経過 -> p2 のライフが 2 になり、手番が p1 に強制交代
+      // バナー1秒 + カウント9秒 = 10秒経過時点ではまだタイムアウトしていない
       vi.advanceTimersByTime(10000);
+      expect(serverWs1.getLastMessage().state.currentTurnPlayerId).toBe("p2");
+      expect(serverWs1.getLastMessage().state.players[1].lives).toBe(3);
+
+      // さらに1秒経過（バナー終了から10秒、計11秒） -> p2 のライフが 2 になり、手番が p1 に強制交代
+      vi.advanceTimersByTime(1000);
 
       const timeoutMsgP1 = serverWs1.getLastMessage();
       expect(timeoutMsgP1.type).toBe("state");
@@ -308,15 +315,41 @@ describe("MineImposerGame Durable Object", () => {
       expect(timeoutMsgP2.state.currentTurnPlayerId).toBe("p1");
       expect(timeoutMsgP2.state.players[1].lives).toBe(2);
 
-      // さらに p1 が開封せず 10 秒経過 -> p1 のライフが 2 になり、手番が p2 に戻ること
-      vi.advanceTimersByTime(10000);
+      // p1 のバナー表示中 (500ms 経過時点) でもマスを開封できることを確認
+      vi.advanceTimersByTime(500);
+      const mockBoard = gameServer.getGame()!.getState().board;
+      let unopenedSafe: [number, number] | null = null;
+      for (let r = 0; r < 16; r++) {
+        for (let c = 0; c < 16; c++) {
+          if (!mockBoard[r][c].isOpen && !mockBoard[r][c].isBomb) {
+            unopenedSafe = [r, c];
+            break;
+          }
+        }
+        if (unopenedSafe) break;
+      }
+      expect(unopenedSafe).not.toBeNull();
+      clientWs1.send(
+        JSON.stringify({ type: "open", row: unopenedSafe![0], col: unopenedSafe![1] }),
+      );
+      expect(
+        serverWs1.getLastMessage().state.board[unopenedSafe![0]][unopenedSafe![1]].isOpen,
+      ).toBe(true);
 
+      // バナー残り500ms + 10秒 = 10500ms 経過でノーペナルティ交代
+      vi.advanceTimersByTime(10500);
+      const backToP2Msg = serverWs1.getLastMessage();
+      expect(backToP2Msg.state.currentTurnPlayerId).toBe("p2");
+      expect(backToP2Msg.state.players[0].lives).toBe(3);
+
+      // さらに p2 が未開放のまま 11 秒経過 -> p2 のライフが 1 になり p1 へ交代
+      vi.advanceTimersByTime(11000);
       const secondTimeoutMsg = serverWs1.getLastMessage();
-      expect(secondTimeoutMsg.state.currentTurnPlayerId).toBe("p2");
-      expect(secondTimeoutMsg.state.players[0].lives).toBe(2);
+      expect(secondTimeoutMsg.state.currentTurnPlayerId).toBe("p1");
+      expect(secondTimeoutMsg.state.players[1].lives).toBe(1);
     });
 
-    it("should start 10-second timer on first open and enforce timeout on subsequent turns", async () => {
+    it("should start 10-second timer on first open and enforce 1s banner + 10s timeout on subsequent turns", async () => {
       const [clientWs1, serverWs1] = createMockWebSocketPair();
       const [clientWs2, serverWs2] = createMockWebSocketPair();
 
@@ -349,13 +382,13 @@ describe("MineImposerGame Durable Object", () => {
       expect(switchedMsg.state.currentTurnPlayerId).toBe("p2");
       expect(switchedMsg.state.players[0].lives).toBe(3);
 
-      // p2 のターンで 4 秒経過 -> まだタイムアウトしていない
-      vi.advanceTimersByTime(4000);
+      // p2 のターンで 5 秒経過（バナー1秒 + カウント4秒） -> まだタイムアウトしていない
+      vi.advanceTimersByTime(5000);
       const checkMsg = serverWs1.getLastMessage();
       expect(checkMsg.state.currentTurnPlayerId).toBe("p2");
       expect(checkMsg.state.players[1].lives).toBe(3);
 
-      // p2 が一度も開封せず計 10 秒（さらに 6 秒）経過 -> 停滞ペナルティでライフ 2 & p1 に交代
+      // p2 が一度も開封せずバナー終了から 10 秒（さらに 6 秒、合計 11 秒）経過 -> 停滞ペナルティでライフ 2 & p1 に交代
       vi.advanceTimersByTime(6000);
       const p2TimeoutMsg = serverWs1.getLastMessage();
       expect(p2TimeoutMsg.state.currentTurnPlayerId).toBe("p1");
@@ -376,17 +409,17 @@ describe("MineImposerGame Durable Object", () => {
       clientWs1.send(JSON.stringify({ type: "open", row: 0, col: 0 }));
       vi.advanceTimersByTime(10000); // p1 開封済み -> lives: 3, turn p2
 
-      // p2 をタイムアウトでライフ 0 にする（3回タイムアウトさせる）
-      // p2: 10s (lives: 2, turn p1)
-      vi.advanceTimersByTime(10000);
-      // p1: 10s (lives: 2, turn p2)
-      vi.advanceTimersByTime(10000);
-      // p2: 10s (lives: 1, turn p1)
-      vi.advanceTimersByTime(10000);
-      // p1: 10s (lives: 1, turn p2)
-      vi.advanceTimersByTime(10000);
-      // p2: 10s (lives: 0, finished, winner p1)
-      vi.advanceTimersByTime(10000);
+      // p2 をタイムアウトでライフ 0 にする（3回タイムアウトさせる：各ターン バナー1秒 + 10秒 = 11秒）
+      // p2: 11s (lives: 2, turn p1)
+      vi.advanceTimersByTime(11000);
+      // p1: 11s (lives: 2, turn p2)
+      vi.advanceTimersByTime(11000);
+      // p2: 11s (lives: 1, turn p1)
+      vi.advanceTimersByTime(11000);
+      // p1: 11s (lives: 1, turn p2)
+      vi.advanceTimersByTime(11000);
+      // p2: 11s (lives: 0, finished, winner p1)
+      vi.advanceTimersByTime(11000);
 
       const finishedMsg = serverWs1.getLastMessage();
       expect(finishedMsg.state.status).toBe("finished");
@@ -514,11 +547,11 @@ describe("MineImposerGame Durable Object", () => {
       clientWs1.send(JSON.stringify({ type: "open", row: 0, col: 0 }));
       vi.advanceTimersByTime(10000);
 
-      // p2 をタイムアウトでノックアウト敗北させる
+      // p2 をタイムアウトでノックアウト敗北させる（バナー1秒 + 10秒 = 11秒）
       const game = gameServer.getGame()!;
       game.getState().players[1].lives = 1;
 
-      vi.advanceTimersByTime(10000);
+      vi.advanceTimersByTime(11000);
       await flushPromises();
 
       expect(mockDb.batch).toHaveBeenCalledTimes(1);

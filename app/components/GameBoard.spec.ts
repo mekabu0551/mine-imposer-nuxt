@@ -189,6 +189,84 @@ describe("GameBoard Component", () => {
       }
     });
 
+    it("should keep timer paused at 10s while YOUR TURN banner is shown (future turnStartedAt), then start counting down", async () => {
+      vi.useFakeTimers();
+      try {
+        const now = Date.now();
+        const gameState = createMockGameState();
+        gameState.currentTurnPlayerId = "p2";
+        gameState.turnStartedAt = now;
+        gameState.turnDurationMs = 10000;
+
+        const wrapper = mount(GameBoard, {
+          props: { gameState },
+        });
+
+        // p1 へターン交代（バナー1秒分だけ turnStartedAt が未来）
+        const switchTime = Date.now();
+        await wrapper.setProps({
+          gameState: {
+            ...gameState,
+            currentTurnPlayerId: "p1",
+            turnStartedAt: switchTime + 1000,
+          },
+        });
+
+        expect(wrapper.find('[data-testid="turn-banner"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="turn-timer"]').text()).toContain("10s");
+
+        // 900ms 経過（まだバナー表示中） -> 時計は 10s のまま、バーも 100%
+        vi.advanceTimersByTime(900);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-testid="turn-banner"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="turn-timer"]').text()).toContain("10s");
+        expect(wrapper.find('[data-testid="turn-timer-bar"] > div').attributes("style")).toContain(
+          "width: 100%",
+        );
+
+        // さらに 100ms 経過（計 1000ms） -> バナーが消え、ここからカウントダウン開始
+        vi.advanceTimersByTime(100);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-testid="turn-banner"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="turn-timer"]').text()).toContain("10s");
+
+        // さらに 2000ms 経過 -> 残り 8s
+        vi.advanceTimersByTime(2000);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-testid="turn-timer"]').text()).toContain("8s");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("should dismiss initial YOUR TURN banner immediately when first cell opens and timer starts", async () => {
+      vi.useFakeTimers();
+      try {
+        const gameState = createMockGameState();
+        gameState.turnStartedAt = 0;
+
+        const wrapper = mount(GameBoard, {
+          props: { gameState },
+        });
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.find('[data-testid="turn-banner"]').exists()).toBe(true);
+
+        // 300ms 時点で初手を開封 -> turnStartedAt が開始時刻になりバナーも即座に閉じる
+        vi.advanceTimersByTime(300);
+        await wrapper.setProps({
+          gameState: {
+            ...gameState,
+            turnStartedAt: Date.now(),
+          },
+        });
+
+        expect(wrapper.find('[data-testid="turn-banner"]').exists()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("should hide timer or show 0s when game is finished", () => {
       const gameState = createMockGameState();
       gameState.status = "finished";

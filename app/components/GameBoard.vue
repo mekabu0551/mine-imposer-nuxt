@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { Volume2 as Volume2Icon, VolumeX as VolumeXIcon } from "@lucide/vue";
-import type { PublicGameState, PublicCell } from "../../shared/game";
+import {
+  TURN_DURATION_MS,
+  TURN_BANNER_DURATION_MS,
+  type PublicGameState,
+  type PublicCell,
+} from "../../shared/game";
 import { useSound } from "../composables/useSound";
 
 const { gameState } = defineProps<{
@@ -46,7 +51,7 @@ const triggerTurnBanner = (isMine: boolean) => {
   if (turnBannerTimeout) clearTimeout(turnBannerTimeout);
   turnBannerTimeout = setTimeout(() => {
     showTurnBanner.value = false;
-  }, 1000);
+  }, TURN_BANNER_DURATION_MS);
 };
 
 onMounted(() => {
@@ -68,7 +73,7 @@ onUnmounted(() => {
 
 const remainingMs = computed(() => {
   if (!gameState.turnStartedAt || !gameState.turnDurationMs) {
-    return 10000;
+    return TURN_DURATION_MS;
   }
   const elapsed = Math.max(0, currentTime.value - gameState.turnStartedAt);
   return Math.max(0, gameState.turnDurationMs - elapsed);
@@ -76,13 +81,13 @@ const remainingMs = computed(() => {
 
 const remainingSeconds = computed(() => {
   if (!gameState.turnStartedAt || !gameState.turnDurationMs) {
-    return 10;
+    return TURN_DURATION_MS / 1000;
   }
   return Math.ceil(remainingMs.value / 1000);
 });
 
 const remainingPercent = computed(() => {
-  const duration = gameState.turnDurationMs || 10000;
+  const duration = gameState.turnDurationMs || TURN_DURATION_MS;
   return Math.max(0, Math.min(100, (remainingMs.value / duration) * 100));
 });
 
@@ -173,13 +178,20 @@ watch(
   },
 );
 
-// ターン切替時に1秒間の大きなカットインバナーを表示
+// ターン切替時に1秒間の大きなカットインバナーを表示（1ターン目の初手開封時はバナーを即座に閉じる）
 watch(
-  () => gameState.currentTurnPlayerId,
-  (newPlayerId, oldPlayerId) => {
+  () => [gameState.currentTurnPlayerId, gameState.turnStartedAt] as const,
+  ([newPlayerId, newTurnStartedAt], [oldPlayerId, oldTurnStartedAt]) => {
     if (gameState.status !== "playing") return;
+    currentTime.value = Date.now();
     if (oldPlayerId !== undefined && newPlayerId !== oldPlayerId) {
       triggerTurnBanner(newPlayerId === gameState.yourPlayerId);
+    } else if (oldTurnStartedAt === 0 && newTurnStartedAt > 0 && showTurnBanner.value) {
+      showTurnBanner.value = false;
+      if (turnBannerTimeout) {
+        clearTimeout(turnBannerTimeout);
+        turnBannerTimeout = null;
+      }
     }
   },
 );
