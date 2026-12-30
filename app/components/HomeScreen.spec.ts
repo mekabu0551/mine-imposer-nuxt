@@ -2,11 +2,18 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { mount } from "@vue/test-utils";
 import HomeScreen from "./HomeScreen.vue";
 import { useUser } from "../composables/useUser";
+import {
+  OPEN_CELL_MODE_STORAGE_KEY,
+  resetSettingsForTest,
+  useSettings,
+} from "../composables/useSettings";
 
 describe("HomeScreen.vue", () => {
   const { user, resetUser, updateUsername } = useUser();
 
   beforeEach(() => {
+    localStorage.clear();
+    resetSettingsForTest();
     resetUser();
   });
   it("renders user information correctly", () => {
@@ -83,5 +90,27 @@ describe("HomeScreen.vue", () => {
     const queueBadge = activeWrapper.find('[data-testid="searching-players-badge"]');
     expect(queueBadge.exists()).toBe(true);
     expect(queueBadge.text()).toContain("1");
+  });
+
+  it("allows switching cell open mode between single and double and persists to localStorage", async () => {
+    const wrapper = mount(HomeScreen);
+
+    const singleBtn = wrapper.find('[data-testid="open-mode-single-btn"]');
+    const doubleBtn = wrapper.find('[data-testid="open-mode-double-btn"]');
+    expect(singleBtn.exists()).toBe(true);
+    expect(doubleBtn.exists()).toBe(true);
+    expect(singleBtn.attributes("aria-pressed")).toBe("true");
+    expect(doubleBtn.attributes("aria-pressed")).toBe("false");
+
+    await doubleBtn.trigger("click");
+    expect(singleBtn.attributes("aria-pressed")).toBe("false");
+    expect(doubleBtn.attributes("aria-pressed")).toBe("true");
+    expect(localStorage.getItem(OPEN_CELL_MODE_STORAGE_KEY)).toBe("double");
+    expect(useSettings().openCellMode.value).toBe("double");
+
+    await singleBtn.trigger("click");
+    expect(singleBtn.attributes("aria-pressed")).toBe("true");
+    expect(doubleBtn.attributes("aria-pressed")).toBe("false");
+    expect(localStorage.getItem(OPEN_CELL_MODE_STORAGE_KEY)).toBe("single");
   });
 });
