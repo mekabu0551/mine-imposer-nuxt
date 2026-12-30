@@ -107,6 +107,8 @@ describe("MineImposerGame Durable Object", () => {
     expect(p2Msg.type).toBe("state");
     expect(p2Msg.state.status).toBe("playing");
     expect(p2Msg.state.players[1].name).toBe("Bob");
+    expect(typeof p2Msg.state.serverNow).toBe("number");
+    expect(typeof p1Msg.state.serverNow).toBe("number");
 
     // p1 にも playing の最新 state がブロードキャストされていること
     const p1UpdatedMsg = serverWs.getLastMessage();

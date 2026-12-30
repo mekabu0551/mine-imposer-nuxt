@@ -34,6 +34,7 @@ const {
 const { openCellMode, toggleOpenCellMode } = useSettings();
 
 const currentTime = ref(Date.now());
+const clockOffsetMs = ref(0);
 const tapActionMode = ref<"open" | "flag">("open");
 const isExploding = ref(false);
 const p1ScorePop = ref(false);
@@ -86,11 +87,30 @@ onUnmounted(() => {
   clearPendingOpen();
 });
 
+const syncClockOffset = (state: PublicGameState) => {
+  const now = Date.now();
+  currentTime.value = now;
+  if (typeof state.serverNow === "number") {
+    clockOffsetMs.value = state.serverNow - now;
+  } else {
+    clockOffsetMs.value = 0;
+  }
+};
+
+watch(
+  () => [gameState, gameState.serverNow] as const,
+  ([state]) => {
+    syncClockOffset(state);
+  },
+  { immediate: true },
+);
+
 const remainingMs = computed(() => {
   if (!gameState.turnStartedAt || !gameState.turnDurationMs) {
     return TURN_DURATION_MS;
   }
-  const elapsed = Math.max(0, currentTime.value - gameState.turnStartedAt);
+  const estimatedServerNow = currentTime.value + clockOffsetMs.value;
+  const elapsed = Math.max(0, estimatedServerNow - gameState.turnStartedAt);
   return Math.max(0, gameState.turnDurationMs - elapsed);
 });
 

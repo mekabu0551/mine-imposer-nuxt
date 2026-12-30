@@ -290,6 +290,106 @@ describe("GameBoard Component", () => {
       // ゲーム終了時はタイマー非表示、もしくはFINISHED表示
       expect(timerEl.exists()).toBe(false);
     });
+
+    it("should compensate when client clock is ahead of server clock so turn starts at full 10s", async () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date(1_000_000));
+        const clientNow = Date.now(); // 1,000,000
+        // サーバー時計がクライアントより 4 秒遅れている（＝クライアント時計が 4 秒進んでいる）
+        const serverNow = clientNow - 4000; // 996,000
+        const gameState = createMockGameState();
+        gameState.currentTurnPlayerId = "p2";
+        gameState.turnStartedAt = serverNow + 1000; // バナー 1 秒後開始 (997,000)
+        gameState.turnDurationMs = 10000;
+        gameState.serverNow = serverNow;
+
+        const wrapper = mount(GameBoard, {
+          props: { gameState },
+        });
+
+        // 補正なしだと clientNow(1,000,000) - turnStartedAt(997,000) = 3秒経過(=7s)になってしまうが、
+        // serverNow 補正により 10s 表示・警告なしであること
+        const timerEl = wrapper.find('[data-testid="turn-timer"]');
+        expect(timerEl.text()).toContain("10s");
+        expect(timerEl.classes()).not.toContain("timer-warning");
+
+        // バナー 1 秒経過時点でも 10s
+        vi.advanceTimersByTime(1000);
+        await wrapper.vm.$nextTick();
+        expect(timerEl.text()).toContain("10s");
+
+        // さらに 2 秒経過（計 3 秒）で 8s になる
+        vi.advanceTimersByTime(2000);
+        await wrapper.vm.$nextTick();
+        expect(timerEl.text()).toContain("8s");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("should compensate when client clock is behind server clock", () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date(1_000_000));
+        const clientNow = Date.now();
+        // サーバー時計がクライアントより 5 秒進んでいる
+        const serverNow = clientNow + 5000;
+        const gameState = createMockGameState();
+        gameState.turnStartedAt = serverNow - 2000; // サーバー基準で 2 秒経過 -> 残り 8s
+        gameState.turnDurationMs = 10000;
+        gameState.serverNow = serverNow;
+
+        const wrapper = mount(GameBoard, {
+          props: { gameState },
+        });
+
+        expect(wrapper.find('[data-testid="turn-timer"]').text()).toContain("8s");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("should resync clock offset and reset warning immediately when turn switches with skewed serverNow", async () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date(1_000_000));
+        const clientNow = Date.now();
+        const serverNow = clientNow - 6000; // クライアント時計が 6 秒進んでいる
+        const gameState = createMockGameState();
+        gameState.currentTurnPlayerId = "p1";
+        gameState.turnStartedAt = serverNow - 8000; // 残り 2 秒（警告中）
+        gameState.turnDurationMs = 10000;
+        gameState.serverNow = serverNow;
+
+        const wrapper = mount(GameBoard, {
+          props: { gameState },
+        });
+
+        expect(wrapper.find('[data-testid="turn-timer"]').text()).toContain("2s");
+        expect(wrapper.find('[data-testid="turn-timer"]').classes()).toContain("timer-warning");
+
+        // 相手ターンへ交代（サーバー基準でバナー 1 秒後に 10 秒開始）
+        const nextServerNow = Date.now() - 6000;
+        await wrapper.setProps({
+          gameState: {
+            ...gameState,
+            currentTurnPlayerId: "p2",
+            turnStartedAt: nextServerNow + 1000,
+            serverNow: nextServerNow,
+          },
+        });
+
+        const timerEl = wrapper.find('[data-testid="turn-timer"]');
+        expect(timerEl.text()).toContain("10s");
+        expect(timerEl.classes()).not.toContain("timer-warning");
+        const boardFrame = wrapper.find('[data-testid="board-frame"]');
+        expect(boardFrame.classes()).toContain("board-frame-opponent-turn");
+        expect(boardFrame.classes()).not.toContain("board-frame-pulse-red");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe("Visual Effects & Sound Feedback", () => {

@@ -192,6 +192,7 @@ export class MineImposerGame {
         yourPlayerId: playerId,
         turnStartedAt: 0,
         turnDurationMs: TURN_DURATION_MS,
+        serverNow: Date.now(),
       };
 
       ws.send(JSON.stringify({ type: "state", state: waitingState }));
@@ -215,7 +216,7 @@ export class MineImposerGame {
     const result = this.game.openCell(meta.playerId, row, col as number, now);
     if (!result.success) return;
     const nextState = this.game.getState();
-    this.broadcastState();
+    this.broadcastState(now);
 
     if (nextState.status === "finished") {
       await this.checkGameFinish();
@@ -327,7 +328,7 @@ export class MineImposerGame {
     this.game.handleTimeout(now);
     const nextState = this.game.getState();
     this.turnStartTime = nextState.turnStartedAt;
-    this.broadcastState();
+    this.broadcastState(now);
 
     if (nextState.status === "playing") {
       this.scheduleTurnTimerFromState(now);
@@ -365,15 +366,15 @@ export class MineImposerGame {
     }
   }
 
-  private broadcastState() {
+  private broadcastState(now: number = Date.now()) {
     for (const [ws, meta] of this.sessions.entries()) {
-      this.sendStateToSession(ws, meta);
+      this.sendStateToSession(ws, meta, now);
     }
   }
 
-  private sendStateToSession(ws: WebSocket, meta: SessionMeta) {
+  private sendStateToSession(ws: WebSocket, meta: SessionMeta, now: number = Date.now()) {
     if (!this.game || !meta.playerId) return;
-    const publicState = this.game.getPublicState(meta.playerId);
+    const publicState = this.game.getPublicState(meta.playerId, now);
     if (this.matchResult) {
       publicState.matchResult = this.matchResult;
     }
