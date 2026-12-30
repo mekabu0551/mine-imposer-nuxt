@@ -134,6 +134,8 @@ test.describe("Tactical Gameplay & Board Interaction", () => {
     await expect(page.getByText("RivalAgent")).toBeVisible();
     await expect(page.getByText(":RIVAL")).toBeVisible();
     await expect(page.getByTestId("turn-timer")).toBeVisible();
+    // 自分のターンでは盤面枠が緑になること
+    await expect(page.getByTestId("board-frame")).toHaveClass(/board-frame-my-turn/);
 
     // 2. 16x16 盤面のセルが存在することを確認
     const cell00 = page.getByTestId("cell-0-0");
@@ -160,6 +162,8 @@ test.describe("Tactical Gameplay & Board Interaction", () => {
     await expect(cell01).toContainText("1");
     // スコアが 1 PTS に加算されていること
     await expect(page.getByText("1 PTS")).toBeVisible();
+    // 相手ターンに切り替わったら即座に赤枠になること
+    await expect(page.getByTestId("board-frame")).toHaveClass(/board-frame-opponent-turn/);
     expect(sentMessages.some((msg) => msg.type === "open" && msg.row === 0 && msg.col === 1)).toBe(
       true,
     );
