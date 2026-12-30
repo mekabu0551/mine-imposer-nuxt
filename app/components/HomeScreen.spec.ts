@@ -75,6 +75,14 @@ describe("HomeScreen.vue", () => {
     expect(wrapper.emitted("open-leaderboard")).toBeTruthy();
   });
 
+  it("emits open-how-to-play event when help button is clicked", async () => {
+    const wrapper = mount(HomeScreen);
+    const helpBtn = wrapper.find('[data-testid="open-how-to-play-btn"]');
+    expect(helpBtn.exists()).toBe(true);
+    await helpBtn.trigger("click");
+    expect(wrapper.emitted("open-how-to-play")).toBeTruthy();
+  });
+
   it("displays online player count and queue badge when props are provided", () => {
     const fallbackWrapper = mount(HomeScreen);
     expect(fallbackWrapper.find('[data-testid="online-players-count"]').text()).toBe("--");
