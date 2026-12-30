@@ -70,4 +70,49 @@ test.describe("Home Screen (Operator Profile & Mode Selection)", () => {
     await expect(privateMatchBtn).toBeVisible();
     await expect(privateMatchBtn).toContainText("Private Match");
   });
+
+  test("should open how-to-play modal from home help button and navigate illustrated steps", async ({
+    page,
+  }) => {
+    const helpBtn = page.getByTestId("open-how-to-play-btn");
+    await expect(helpBtn).toBeVisible();
+    await helpBtn.click();
+
+    const modal = page.getByTestId("how-to-play-modal");
+    await expect(modal).toBeVisible();
+    await expect(modal).toContainText("HOW TO PLAY");
+    // 初心者向け基礎ガイドはデフォルトで閉じていること
+    await expect(page.getByTestId("minesweeper-basics-panel")).toBeHidden();
+
+    // 初心者向け基礎ガイドを開いて戻れること
+    await page.getByTestId("toggle-minesweeper-basics-btn").click();
+    await expect(page.getByTestId("minesweeper-basics-panel")).toBeVisible();
+    await page.getByTestId("back-to-rules-btn").click();
+    await expect(page.getByTestId("minesweeper-basics-panel")).toBeHidden();
+
+    const img = page.getByTestId("how-to-play-image");
+    const expectedImages = [
+      "/images/how-to-play/step1-overview.png",
+      "/images/how-to-play/step2-turn-score.png",
+      "/images/how-to-play/step3-flag-bomb.png",
+      "/images/how-to-play/step4-modes.png",
+    ];
+
+    for (let i = 0; i < expectedImages.length; i++) {
+      await expect(img).toHaveAttribute("src", expectedImages[i]);
+      await expect
+        .poll(async () =>
+          img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0),
+        )
+        .toBe(true);
+
+      if (i < expectedImages.length - 1) {
+        await page.getByTestId("how-to-play-next-btn").click();
+      }
+    }
+
+    // 最終ステップの「理解した」ボタンで閉じること
+    await page.getByTestId("how-to-play-finish-btn").click();
+    await expect(modal).toBeHidden();
+  });
 });

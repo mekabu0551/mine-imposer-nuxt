@@ -7,6 +7,7 @@ import ProfileModal from "./components/ProfileModal.vue";
 import LeaderboardModal from "./components/LeaderboardModal.vue";
 import PrivateMatchModal from "./components/PrivateMatchModal.vue";
 import CpuMatchModal from "./components/CpuMatchModal.vue";
+import HowToPlayModal from "./components/HowToPlayModal.vue";
 import MatchingScreen from "./components/MatchingScreen.vue";
 import { useUser } from "./composables/useUser";
 import { useLeaderboard } from "./composables/useLeaderboard";
@@ -44,6 +45,7 @@ const showProfileModal = ref<boolean>(false);
 const showLeaderboardModal = ref<boolean>(false);
 const showPrivateMatchModal = ref<boolean>(false);
 const showCpuMatchModal = ref<boolean>(false);
+const showHowToPlayModal = ref<boolean>(false);
 
 const privateElapsedSeconds = ref<number>(0);
 let privateTimer: ReturnType<typeof setInterval> | null = null;
@@ -241,6 +243,7 @@ const handleFlag = (payload: { row: number; col: number }) => {
       v-if="currentPage === 'home'"
       :online-count="onlineCount"
       :searching-count="searchingCount"
+      @open-how-to-play="showHowToPlayModal = true"
       @open-leaderboard="handleOpenLeaderboard"
       @open-profile="handleOpenProfile"
       @select-mode="handleSelectMode"
@@ -344,5 +347,7 @@ const handleFlag = (payload: { row: number; col: number }) => {
       @close="showLeaderboardModal = false"
       @refresh="fetchLeaderboard"
     />
+    <!-- 遊び方モーダル -->
+    <HowToPlayModal v-if="showHowToPlayModal" @close="showHowToPlayModal = false" />
   </div>
 </template>

@@ -40,6 +40,21 @@ describe("App.vue integration", () => {
     expect(wrapper.findComponent({ name: "ProfileModal" }).exists()).toBe(false);
   });
 
+  it("opens HowToPlayModal when open-how-to-play event is emitted from HomeScreen", async () => {
+    const wrapper = mount(App);
+    expect(wrapper.findComponent({ name: "HowToPlayModal" }).exists()).toBe(false);
+
+    const homeScreen = wrapper.findComponent({ name: "HomeScreen" });
+    await homeScreen.vm.$emit("open-how-to-play");
+
+    expect(wrapper.findComponent({ name: "HowToPlayModal" }).exists()).toBe(true);
+
+    const howToPlayModal = wrapper.findComponent({ name: "HowToPlayModal" });
+    await howToPlayModal.vm.$emit("close");
+
+    expect(wrapper.findComponent({ name: "HowToPlayModal" }).exists()).toBe(false);
+  });
+
   it("opens PrivateMatchModal when private mode is selected and enters MatchingScreen on submit", async () => {
     const createdSockets: string[] = [];
     vi.stubGlobal(

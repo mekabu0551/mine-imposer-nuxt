@@ -15,6 +15,7 @@ import {
   Cpu as CpuIcon,
   Volume2 as Volume2Icon,
   VolumeX as VolumeXIcon,
+  CircleHelp as CircleHelpIcon,
 } from "@lucide/vue";
 
 withDefaults(
@@ -32,6 +33,7 @@ defineEmits<{
   (e: "select-mode", mode: "random" | "private" | "cpu"): void;
   (e: "open-profile"): void;
   (e: "open-leaderboard"): void;
+  (e: "open-how-to-play"): void;
 }>();
 
 const { user, updateUsername } = useUser();
@@ -102,6 +104,17 @@ const cancelEdit = () => {
             QUEUE: {{ searchingCount }}
           </span>
         </div>
+        <button
+          type="button"
+          aria-label="遊び方を見る"
+          class="inline-flex items-center gap-1.5 px-3 py-1 bg-[#161B22] hover:bg-[#58A6FF]/15 border border-[#58A6FF]/50 hover:border-[#58A6FF] rounded-full text-xs font-mono-crt text-[#58A6FF] transition duration-200 hover:crt-glow"
+          data-testid="open-how-to-play-btn"
+          title="遊び方 / HOW TO PLAY"
+          @click="$emit('open-how-to-play')"
+        >
+          <CircleHelpIcon class="w-4 h-4 shrink-0" />
+          <span class="font-bold">遊び方</span>
+        </button>
       </div>
     </header>
     <!-- メインコンテンツ -->
