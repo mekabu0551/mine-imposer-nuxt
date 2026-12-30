@@ -7,13 +7,13 @@ describe("Game core logic", () => {
   const p2Id = "player2";
 
   beforeEach(() => {
-    // 15x15, 35個の爆弾でゲームを初期化
+    // 13x13, 26個の爆弾でゲームを初期化
     game = new Game(p1Id, "Alice", p2Id, "Bob");
   });
 
-  it("should expose 15x15 board size and density-matched default bomb count", () => {
-    expect(BOARD_SIZE).toBe(15);
-    expect(DEFAULT_BOMB_COUNT).toBe(35);
+  it("should expose 13x13 board size and density-matched default bomb count", () => {
+    expect(BOARD_SIZE).toBe(13);
+    expect(DEFAULT_BOMB_COUNT).toBe(26);
   });
 
   it("should initialize game state correctly", () => {
@@ -22,7 +22,7 @@ describe("Game core logic", () => {
     expect(state.board.length).toBe(BOARD_SIZE);
     expect(state.board[0].length).toBe(BOARD_SIZE);
 
-    // 爆弾の総数が35個であることを確認
+    // 爆弾の総数が26個であることを確認
     let bombCount = 0;
     for (let r = 0; r < BOARD_SIZE; r++) {
       for (let c = 0; c < BOARD_SIZE; c++) {
@@ -145,12 +145,12 @@ describe("Game core logic", () => {
     const openedCellsCount = afterState.board.flat().filter((c) => c.isOpen).length;
     expect(openedCellsCount).toBeGreaterThanOrEqual(4);
 
-    // 盤面全体の爆弾総数は 35 個のまま維持されていること
+    // 盤面全体の爆弾総数は 26 個のまま維持されていること
     const totalBombs = afterState.board.flat().filter((c) => c.isBomb).length;
     expect(totalBombs).toBe(DEFAULT_BOMB_COUNT);
   });
 
-  it("should reject out-of-bounds coordinates for 15x15 board", () => {
+  it("should reject out-of-bounds coordinates for 13x13 board", () => {
     expect(game.openCell(p1Id, BOARD_SIZE, 0)).toEqual({ success: false, hitBomb: false });
     expect(game.openCell(p1Id, 0, BOARD_SIZE)).toEqual({ success: false, hitBomb: false });
 
@@ -281,7 +281,7 @@ describe("Game core logic", () => {
     mockBoard[0][0].isBomb = true;
     game.setMockBoard(mockBoard);
 
-    // すべての安全なマスを開ける (224個)
+    // すべての安全なマスを開ける (168個)
     // p1 と p2 で交互に開けていく
     let turnPlayer = p1Id;
     for (let r = 0; r < BOARD_SIZE; r++) {

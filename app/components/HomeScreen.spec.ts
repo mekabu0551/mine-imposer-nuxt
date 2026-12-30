@@ -13,7 +13,7 @@ describe("HomeScreen.vue", () => {
     const wrapper = mount(HomeScreen);
     expect(wrapper.text()).toMatch(/Guest_\d+/);
     expect(wrapper.text()).toContain("1500");
-    expect(wrapper.text()).toContain("15x15");
+    expect(wrapper.text()).toContain("13x13");
   });
 
   it("allows username editing", async () => {

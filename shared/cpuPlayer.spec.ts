@@ -80,7 +80,7 @@ describe("cpuPlayer AI logic", () => {
   });
 
   it("normal mode avoids known bombs even when no guaranteed safe cell exists", () => {
-    // Open everything except (0,1) [certain bomb] and (14,14) [unknown]
+    // Open everything except (0,1) [certain bomb] and (12,12) [unknown]
     const board: PublicCell[][] = createEmptyPublicBoard().map((row) =>
       row.map((cell) => ({ ...cell, isOpen: true, isBomb: false, neighborBombs: 0 })),
     );

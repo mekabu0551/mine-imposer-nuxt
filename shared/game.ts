@@ -1,5 +1,5 @@
-export const BOARD_SIZE = 15;
-export const DEFAULT_BOMB_COUNT = 35;
+export const BOARD_SIZE = 13;
+export const DEFAULT_BOMB_COUNT = 26;
 export const TURN_DURATION_MS = 10000;
 export const TURN_BANNER_DURATION_MS = 1000;
 

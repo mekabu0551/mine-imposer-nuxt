@@ -26,13 +26,14 @@ describe("GameBoard Component", () => {
     turnDurationMs: 10000,
   });
 
-  it("should render 15x15 (225) cells", () => {
+  it("should render 13x13 (169) cells", () => {
     const gameState = createMockGameState();
     const wrapper = mount(GameBoard, {
       props: { gameState },
     });
 
     const cells = wrapper.findAll('[data-testid^="cell-"]');
+    expect(cells.length).toBe(169);
     expect(cells.length).toBe(BOARD_SIZE * BOARD_SIZE);
   });
 

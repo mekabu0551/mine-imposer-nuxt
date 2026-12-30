@@ -473,7 +473,7 @@ const getNeighborColorClass = (count: number) => {
         </div>
       </div>
     </header>
-    <!-- 15x15 盤面グリッド -->
+    <!-- 13x13 盤面グリッド -->
     <main
       class="w-full max-w-[540px] md:w-auto md:max-w-none bg-[#161B22] border-2 p-1.5 sm:p-3 rounded-lg shadow-2xl cell-inset select-none"
       data-testid="board-frame"
