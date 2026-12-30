@@ -51,7 +51,7 @@ describe("ResultScreen component", () => {
     });
 
     expect(wrapper.text()).toContain("VICTORY");
-    expect(wrapper.text()).toContain("SECTOR 15x15");
+    expect(wrapper.text()).toContain("SECTOR 13x13");
     expect(wrapper.find("[data-testid='result-banner']").classes()).toContain("text-[#3FB950]");
     expect(wrapper.text()).toContain("+16");
     expect(wrapper.text()).toContain("1516");
