@@ -73,12 +73,18 @@ describe("useCpuGame composable", () => {
       expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("cpu-ai");
     }
 
-    // Now it's CPU's turn: advance past HARD think delay (1600ms) -> CPU opens a cell
+    // Now it's CPU's turn: during 1s turn banner CPU waits, then after HARD think delay CPU opens a cell
     if (
       cpuGame.gameState.value?.status === "playing" &&
       cpuGame.gameState.value?.currentTurnPlayerId === "cpu-ai"
     ) {
       const openBeforeCpu = cpuGame.gameState.value.board.flat().filter((c) => c.isOpen).length;
+      // 1秒のバナー表示中はまだ動かない
+      vi.advanceTimersByTime(1000);
+      expect(cpuGame.gameState.value!.board.flat().filter((c) => c.isOpen).length).toBe(
+        openBeforeCpu,
+      );
+      // バナー終了後、HARD の思考時間 (rng=0 -> 800ms) 経過で開封
       vi.advanceTimersByTime(1700);
       const openAfterCpu = cpuGame.gameState.value!.board.flat().filter((c) => c.isOpen).length;
       expect(openAfterCpu).toBeGreaterThan(openBeforeCpu);
@@ -101,7 +107,7 @@ describe("useCpuGame composable", () => {
     cpuGame.disconnect();
   });
 
-  it("handles 10-second turn timeout by deducting a life and switching turn to CPU", () => {
+  it("pauses timer for 1s turn banner on subsequent turns, then times out after 10s countdown", () => {
     const cpuGame = useCpuGame({ id: "u1", name: "Operator" }, "normal", () => 0);
     cpuGame.connect();
 
@@ -110,20 +116,29 @@ describe("useCpuGame composable", () => {
     vi.advanceTimersByTime(10000);
     expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("cpu-ai");
 
-    // CPU ターンが終わってプレイヤーのターンに戻るまで時間を進める
-    for (let i = 0; i < 12; i++) {
+    // CPU ターンが終わってプレイヤーのターンに戻るまで 100ms 刻みで進める
+    for (let i = 0; i < 150; i++) {
       const state = cpuGame.gameState.value;
       if (!state || state.status !== "playing" || state.currentTurnPlayerId !== "cpu-ai") {
         break;
       }
-      vi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(100);
     }
     expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("u1");
 
     const livesBefore = cpuGame.gameState.value!.players[0].lives;
+    const turnStartedAt = cpuGame.gameState.value!.turnStartedAt;
+    // バナー表示分だけ turnStartedAt が未来に設定されていること
+    expect(turnStartedAt).toBeGreaterThan(Date.now());
 
-    // 2ターン目以降は未開放のまま 10 秒経過するとライフ -1 ＆ CPU へ交代
-    vi.advanceTimersByTime(10000);
+    // タイムアウト直前（バナー終了から 9.9 秒）ではまだタイムアウトしない
+    const msUntilTimeout = turnStartedAt + 10000 - Date.now();
+    vi.advanceTimersByTime(msUntilTimeout - 100);
+    expect(cpuGame.gameState.value?.players[0].lives).toBe(livesBefore);
+    expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("u1");
+
+    // 残り 100ms 経過でタイムアウト -> ライフ -1 ＆ CPU へ交代
+    vi.advanceTimersByTime(100);
     expect(cpuGame.gameState.value?.players[0].lives).toBe(livesBefore - 1);
     expect(cpuGame.gameState.value?.currentTurnPlayerId).toBe("cpu-ai");
 

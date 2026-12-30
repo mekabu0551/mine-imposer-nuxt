@@ -9,7 +9,6 @@ import {
 import type { GamePlayerInfo } from "./useGameSocket";
 
 const CPU_PLAYER_ID = "cpu-ai";
-const TURN_DURATION_MS = 10000;
 
 export function useCpuGame(
   player: GamePlayerInfo,
@@ -44,24 +43,28 @@ export function useCpuGame(
     gameState.value = game.getPublicState(player.id);
   };
 
-  const scheduleTurnTimer = () => {
+  const scheduleTurnTimer = (now: number = Date.now()) => {
     if (turnTimer) {
       clearTimeout(turnTimer);
       turnTimer = null;
     }
-    if (!game || game.getState().status !== "playing") return;
+    if (!game) return;
+    const state = game.getState();
+    if (state.status !== "playing") return;
 
+    const bannerDelayMs = Math.max(0, state.turnStartedAt - now);
     turnTimer = setTimeout(() => {
       if (!game || game.getState().status !== "playing") return;
-      game.handleTimeout(Date.now());
+      const timeoutNow = Date.now();
+      game.handleTimeout(timeoutNow);
       syncState();
       if (game.getState().status === "playing") {
-        scheduleTurnTimer();
+        scheduleTurnTimer(timeoutNow);
         maybeScheduleCpuTurn();
       } else {
         clearTimers();
       }
-    }, TURN_DURATION_MS);
+    }, bannerDelayMs + state.turnDurationMs);
   };
 
   const maybeScheduleCpuTurn = () => {
@@ -75,7 +78,8 @@ export function useCpuGame(
       return;
     }
 
-    const delay = getCpuThinkDelayMs(difficulty, rng);
+    const bannerWaitMs = Math.max(0, state.turnStartedAt - Date.now());
+    const delay = bannerWaitMs + getCpuThinkDelayMs(difficulty, rng);
     cpuMoveTimer = setTimeout(() => {
       if (!game) return;
       const current = game.getState();
@@ -87,18 +91,19 @@ export function useCpuGame(
       const prevTurnPlayerId = current.currentTurnPlayerId;
       const cpuPublicState = game.getPublicState(CPU_PLAYER_ID);
       const move = chooseCpuMove(cpuPublicState.board, difficulty, rng);
+      const actionNow = Date.now();
       if (move) {
-        game.openCell(CPU_PLAYER_ID, move.row, move.col, Date.now());
+        game.openCell(CPU_PLAYER_ID, move.row, move.col, actionNow);
       } else {
-        game.handleTimeout(Date.now());
+        game.handleTimeout(actionNow);
       }
 
       syncState();
       const nextState = game.getState();
       if (nextState.status === "playing") {
         if (nextState.currentTurnPlayerId !== prevTurnPlayerId) {
-          // 爆弾等でターン交代した場合のみ 10 秒タイマーをリセット
-          scheduleTurnTimer();
+          // 爆弾等でターン交代した場合のみタイマーをリセット（バナー1秒＋10秒）
+          scheduleTurnTimer(actionNow);
         }
         maybeScheduleCpuTurn();
       } else {
@@ -125,19 +130,20 @@ export function useCpuGame(
 
     const prevTurnPlayerId = state.currentTurnPlayerId;
     const prevTurnStartedAt = state.turnStartedAt;
-    const result = game.openCell(player.id, row, col, Date.now());
+    const now = Date.now();
+    const result = game.openCell(player.id, row, col, now);
     if (!result.success) return;
 
     syncState();
     const nextState = game.getState();
     if (nextState.status === "playing") {
       if (nextState.currentTurnPlayerId !== prevTurnPlayerId) {
-        // 爆弾等でターン交代した場合のみ 10 秒タイマーをリセットして CPU 行動を予約
-        scheduleTurnTimer();
+        // 爆弾等でターン交代した場合のみタイマーをリセットして CPU 行動を予約
+        scheduleTurnTimer(now);
         maybeScheduleCpuTurn();
       } else if (prevTurnStartedAt === 0 && nextState.turnStartedAt > 0) {
         // 1ターン目最初のマスを開けた瞬間に 10 秒タイマーを開始
-        scheduleTurnTimer();
+        scheduleTurnTimer(now);
       }
     } else {
       clearTimers();

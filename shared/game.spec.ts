@@ -459,8 +459,8 @@ describe("Game core logic", () => {
       expect(state.players[1].lives).toBe(2);
       // p1 の手番に強制交代する
       expect(state.currentTurnPlayerId).toBe(p1Id);
-      // タイマー開始時刻が更新される
-      expect(state.turnStartedAt).toBe(timeoutTime);
+      // バナー表示時間 (1000ms) 後にタイマーが開始されるよう turnStartedAt が設定される
+      expect(state.turnStartedAt).toBe(timeoutTime + 1000);
     });
 
     it("should result in knockout defeat when player loses all lives by timeout", () => {
@@ -517,12 +517,12 @@ describe("Game core logic", () => {
       expect(game.getState().currentTurnPlayerId).toBe(p1Id);
       expect(game.getState().turnStartedAt).toBe(firstOpenTime);
 
-      // 爆弾を踏むと即座にターンが切り替わり turnStartedAt が更新される
+      // 爆弾を踏むと即座にターンが切り替わり、バナー表示時間 (1000ms) 分遅らせて turnStartedAt が更新される
       const newTime = 50000;
       game.openCell(p1Id, 0, 1, newTime);
       const state = game.getState();
       expect(state.currentTurnPlayerId).toBe(p2Id);
-      expect(state.turnStartedAt).toBe(newTime);
+      expect(state.turnStartedAt).toBe(newTime + 1000);
     });
   });
 });

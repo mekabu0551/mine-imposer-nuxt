@@ -1,4 +1,4 @@
-import { Game, type PublicGameState } from "../shared/game";
+import { Game, TURN_DURATION_MS, type PublicGameState } from "../shared/game";
 import { saveMatchResult, type SavedMatchResult } from "./db/matchRepository";
 
 interface SessionMeta {
@@ -185,7 +185,7 @@ export class MineImposerGame {
         status: "waiting",
         yourPlayerId: playerId,
         turnStartedAt: 0,
-        turnDurationMs: 10000,
+        turnDurationMs: TURN_DURATION_MS,
       };
 
       ws.send(JSON.stringify({ type: "state", state: waitingState }));
@@ -217,9 +217,8 @@ export class MineImposerGame {
       nextState.currentTurnPlayerId !== prevTurnPlayerId ||
       (prevTurnStartedAt === 0 && nextState.turnStartedAt > 0)
     ) {
-      // 1ターン目初手開封でのタイマー開始、または爆弾被弾等でターンが切り替わった場合に 10 秒タイマーを開始・リセット
-      this.turnStartTime = nextState.turnStartedAt;
-      this.startTurnTimer();
+      // 1ターン目初手開封でのタイマー開始、または爆弾被弾等でターンが切り替わった場合にタイマーを開始・リセット
+      this.scheduleTurnTimerFromState(now);
     }
   }
 
@@ -258,13 +257,14 @@ export class MineImposerGame {
       return;
     }
 
-    this.turnStartTime = Date.now();
+    const nextState = this.game.getState();
+    this.turnStartTime = nextState.turnStartedAt;
     this.broadcastState();
 
-    if (this.game.getState().status === "finished") {
+    if (nextState.status === "finished") {
       await this.checkGameFinish();
     } else {
-      this.startTurnTimer();
+      this.scheduleTurnTimerFromState(Date.now());
     }
   }
 
@@ -289,7 +289,15 @@ export class MineImposerGame {
     }
   }
 
-  private startTurnTimer(durationMs: number = 10000) {
+  private scheduleTurnTimerFromState(now: number = Date.now()) {
+    if (!this.game) return;
+    const state = this.game.getState();
+    this.turnStartTime = state.turnStartedAt;
+    const bannerDelayMs = Math.max(0, state.turnStartedAt - now);
+    this.startTurnTimer(bannerDelayMs + state.turnDurationMs);
+  }
+
+  private startTurnTimer(durationMs: number = TURN_DURATION_MS) {
     this.clearTurnTimer();
     this.turnTimer = setTimeout(() => {
       this.handleTurnTimeout();
@@ -309,12 +317,14 @@ export class MineImposerGame {
       return;
     }
 
-    this.game.handleTimeout();
-    this.turnStartTime = Date.now();
+    const now = Date.now();
+    this.game.handleTimeout(now);
+    const nextState = this.game.getState();
+    this.turnStartTime = nextState.turnStartedAt;
     this.broadcastState();
 
-    if (this.game.getState().status === "playing") {
-      this.startTurnTimer();
+    if (nextState.status === "playing") {
+      this.scheduleTurnTimerFromState(now);
     } else {
       await this.checkGameFinish();
     }
