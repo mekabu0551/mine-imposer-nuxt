@@ -36,17 +36,17 @@
     }
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261210.1",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@nuxt/test-utils": "^4.5.0",
     "@nuxtjs/tailwindcss": "^6.14.0",
-    "@playwright/test": "^1.66.0",
-    "@vizejs/musea-mcp-server": "^0.884.0",
-    "@vizejs/nuxt": "^0.884.0",
+    "@playwright/test": "^1.66.1",
+    "@vizejs/musea-mcp-server": "^0.929.0",
+    "@vizejs/nuxt": "^0.929.0",
     "@vue/test-utils": "^2.6.0",
     "happy-dom": "^21.0.4",
     "vitest": "^5.1.2",
-    "vize": "^0.884.0",
-    "void": "^1.14.0",
-    "wrangler": "^4.173.1"
+    "vize": "^0.929.0",
+    "void": "^1.19.1",
+    "wrangler": "^4.177.0"
   }
 }
