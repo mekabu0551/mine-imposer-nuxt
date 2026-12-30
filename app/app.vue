@@ -247,7 +247,7 @@ const handleFlag = (payload: { row: number; col: number }) => {
     />
     <div
       v-else
-      class="min-h-screen flex flex-col justify-center items-center crt-screen p-4 font-sans"
+      class="min-h-screen w-full flex flex-col justify-center items-center crt-screen px-2 py-3 sm:p-4 font-sans overflow-x-hidden"
     >
       <!-- ゲームが開始されている場合は GameBoard を表示 -->
       <template v-if="isPlaying && currentGameState">

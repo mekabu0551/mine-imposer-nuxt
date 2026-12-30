@@ -44,7 +44,7 @@ const getResultBadgeClass = (result: string) => {
     @click.self="emit('close')"
   >
     <div
-      class="w-full max-w-2xl bg-[#161B22] border-2 border-[#30363D] rounded-xl p-6 sm:p-8 shadow-2xl relative overflow-hidden font-sans crt-screen max-h-[90vh] flex flex-col"
+      class="w-full max-w-2xl bg-[#161B22] border-2 border-[#30363D] rounded-xl p-4 sm:p-8 shadow-2xl relative overflow-hidden font-sans crt-screen max-h-[90vh] flex flex-col"
     >
       <!-- Top Terminal Header -->
       <div
@@ -100,7 +100,9 @@ const getResultBadgeClass = (result: string) => {
             </div>
           </div>
           <!-- Combat Statistics Grid -->
-          <div class="grid grid-cols-4 gap-2 mt-6 pt-4 border-t border-gray-800 text-center">
+          <div
+            class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-6 pt-4 border-t border-gray-800 text-center"
+          >
             <div class="p-2 rounded bg-black/30">
               <span class="text-[10px] text-gray-500 block">
                 BATTLES
@@ -156,7 +158,7 @@ const getResultBadgeClass = (result: string) => {
             <div
               v-for="match in recentMatches"
               :key="match.matchId"
-              class="bg-black/30 border border-[#30363D] hover:border-gray-600 rounded-lg p-3 flex items-center justify-between font-mono-crt transition"
+              class="bg-black/30 border border-[#30363D] hover:border-gray-600 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 font-mono-crt transition"
               data-testid="match-history-item"
             >
               <!-- Left: Result Badge + Opponent Name -->

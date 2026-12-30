@@ -62,10 +62,10 @@ const cancelEdit = () => {
 
 <template>
   <div
-    class="min-h-screen flex flex-col justify-between p-6 bg-[#0D1117] crt-screen select-none text-[#F0F6FC] font-sans"
+    class="min-h-screen flex flex-col justify-between p-4 sm:p-6 bg-[#0D1117] crt-screen select-none text-[#F0F6FC] font-sans overflow-x-hidden"
   >
     <!-- ヘッダー / タイトル -->
-    <header class="text-center py-6 border-b border-[#30363D]">
+    <header class="text-center py-4 sm:py-6 border-b border-[#30363D]">
       <h1
         class="text-3xl md:text-5xl font-extrabold tracking-wider text-[#58A6FF] crt-glow uppercase mb-2"
       >
@@ -104,21 +104,25 @@ const cancelEdit = () => {
     </header>
     <!-- メインコンテンツ -->
     <main
-      class="flex-grow flex flex-col md:flex-row justify-center items-stretch gap-8 max-w-5xl mx-auto w-full my-8"
+      class="flex-grow flex flex-col md:flex-row justify-center items-stretch gap-5 sm:gap-8 max-w-5xl mx-auto w-full my-5 sm:my-8"
     >
       <!-- 左パネル: ユーザープロフィール -->
       <section
-        class="flex-1 bg-[#161B22] border border-[#30363D] rounded-lg p-6 flex flex-col justify-between cell-inset"
+        class="flex-1 bg-[#161B22] border border-[#30363D] rounded-lg p-4 sm:p-6 flex flex-col justify-between cell-inset min-w-0"
       >
         <div>
-          <div class="flex items-center justify-between border-b border-[#30363D] pb-4 mb-6">
-            <div class="flex items-center gap-3">
-              <UserIcon class="w-6 h-6 text-[#58A6FF] crt-glow" />
-              <h2 class="text-lg font-mono-crt uppercase text-[#58A6FF] tracking-wider">
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 border-b border-[#30363D] pb-4 mb-6"
+          >
+            <div class="flex items-center gap-2.5 sm:gap-3">
+              <UserIcon class="w-5 h-5 sm:w-6 sm:h-6 text-[#58A6FF] crt-glow shrink-0" />
+              <h2
+                class="text-base sm:text-lg font-mono-crt uppercase text-[#58A6FF] tracking-wider"
+              >
                 Operator Profile
               </h2>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 class="px-2.5 py-1 bg-[#0D1117] hover:bg-[#30363D] border border-[#30363D] hover:border-[#58A6FF] rounded text-xs font-mono-crt transition flex items-center gap-1"
@@ -256,7 +260,7 @@ const cancelEdit = () => {
       </section>
       <!-- 右パネル: 対戦モード選択 -->
       <section
-        class="flex-1 bg-[#161B22] border border-[#30363D] rounded-lg p-6 flex flex-col justify-between cell-inset"
+        class="flex-1 bg-[#161B22] border border-[#30363D] rounded-lg p-4 sm:p-6 flex flex-col justify-between cell-inset min-w-0"
       >
         <div>
           <div class="flex items-center gap-3 border-b border-[#30363D] pb-4 mb-6">

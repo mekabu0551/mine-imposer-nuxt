@@ -32,6 +32,7 @@ const {
 } = useSound();
 
 const currentTime = ref(Date.now());
+const tapActionMode = ref<"open" | "flag">("open");
 const isExploding = ref(false);
 const p1ScorePop = ref(false);
 const p2ScorePop = ref(false);
@@ -254,6 +255,11 @@ const boardCols = computed(() => {
 });
 
 const handleCellClick = (row: number, col: number) => {
+  if (tapActionMode.value === "flag") {
+    playFlag();
+    emit("flag", { row, col });
+    return;
+  }
   playOpen();
   emit("open", { row, col });
 };
@@ -306,7 +312,7 @@ const getNeighborColorClass = (count: number) => {
 
 <template>
   <div
-    class="relative flex flex-col items-center justify-center p-4 max-w-4xl mx-auto crt-screen font-sans"
+    class="relative w-full flex flex-col items-center justify-center px-1.5 py-2 sm:p-4 max-w-4xl mx-auto crt-screen font-sans"
     data-testid="game-board-root"
     :class="{
       'chromatic-aberration': isWarning,
@@ -328,26 +334,26 @@ const getNeighborColorClass = (count: number) => {
       data-testid="turn-banner"
     >
       <div
-        class="turn-banner-anim w-full max-w-xl py-6 px-8 rounded-xl border-2 bg-[#0D1117]/90 backdrop-blur-md text-center shadow-2xl"
+        class="turn-banner-anim w-full max-w-xl py-4 px-5 sm:py-6 sm:px-8 rounded-xl border-2 bg-[#0D1117]/90 backdrop-blur-md text-center shadow-2xl"
         :class="turnBannerIsMine
           ? 'border-[#3FB950] shadow-[#3FB950]/30'
           : 'border-[#F1C40F] shadow-[#F1C40F]/30'"
       >
         <p
-          class="text-xs font-mono-crt tracking-[0.35em] uppercase mb-1"
+          class="text-xs font-mono-crt tracking-[0.25em] sm:tracking-[0.35em] uppercase mb-1"
           :class="turnBannerIsMine ? 'text-[#3FB950]/80' : 'text-[#F1C40F]/80'"
         >
           {{ turnBannerIsMine ? "CONTROL ACQUIRED" : "INCOMING ACTION" }}
         </p>
         <p
-          class="text-4xl md:text-5xl font-black font-mono-crt tracking-widest uppercase"
+          class="text-2xl sm:text-4xl md:text-5xl font-black font-mono-crt tracking-widest uppercase"
           :class="
             turnBannerIsMine ? 'text-[#3FB950] crt-glow-green' : 'text-[#F1C40F] crt-glow-amber'
           "
         >
           {{ turnBannerIsMine ? "YOUR TURN" : "OPPONENT TURN" }}
         </p>
-        <p class="mt-2 text-xs font-mono-crt text-gray-300 tracking-wider">
+        <p class="mt-2 text-[11px] sm:text-xs font-mono-crt text-gray-300 tracking-wider">
           {{
             turnBannerIsMine
               ? "SELECT TARGET CELL WITHIN 10 SECONDS"
@@ -359,41 +365,45 @@ const getNeighborColorClass = (count: number) => {
 
     <!-- 上部 HUD: プレイヤー情報・スコア・ライフ・ターン -->
     <header
-      class="w-full bg-[#161B22] border border-[#30363D] rounded-lg p-4 mb-4 cell-inset transition-colors duration-200"
+      class="w-full bg-[#161B22] border border-[#30363D] rounded-lg p-2.5 sm:p-4 mb-3 sm:mb-4 cell-inset transition-colors duration-200"
       :class="{ 'border-[#E74C3C]/70': isWarning }"
     >
-      <div class="flex items-center justify-between">
+      <div class="grid grid-cols-2 md:flex md:items-center md:justify-between gap-2 sm:gap-3">
         <!-- あなたの情報 (Player 1) -->
-        <div class="flex flex-col items-start min-w-[140px]">
-          <div class="flex items-center gap-2 mb-1">
-            <span class="text-xs uppercase font-mono-crt text-gray-400">
+        <div class="flex flex-col items-start min-w-0 md:min-w-[140px]">
+          <div class="flex items-center gap-1.5 sm:gap-2 mb-1 max-w-full">
+            <span class="text-[11px] sm:text-xs uppercase font-mono-crt text-gray-400 shrink-0">
               YOU:
             </span>
-            <span class="text-sm font-bold font-mono-crt text-[#58A6FF] truncate max-w-[120px]">
+            <span
+              class="text-xs sm:text-sm font-bold font-mono-crt text-[#58A6FF] truncate max-w-[100px] sm:max-w-[120px]"
+            >
               {{ player1.name }}
             </span>
           </div>
-          <div class="flex items-center gap-3">
-            <div class="flex items-center gap-1 text-[#E74C3C]">
-              <span v-for="i in 3" :key="'p1-life-' + i" class="text-sm">
+          <div class="flex items-center gap-2 sm:gap-3">
+            <div class="flex items-center gap-0.5 sm:gap-1 text-[#E74C3C]">
+              <span v-for="i in 3" :key="'p1-life-' + i" class="text-xs sm:text-sm">
                 {{ i <= player1.lives ? "❤️" : "🖤" }}
               </span>
             </div>
             <span
-              class="text-lg font-bold font-mono-crt text-[#F0F6FC] inline-block"
+              class="text-base sm:text-lg font-bold font-mono-crt text-[#F0F6FC] inline-block"
               :class="{ 'score-pop': p1ScorePop }"
             >
               {{ player1.score }}
-              <span class="text-xs text-gray-500">
+              <span class="text-[10px] sm:text-xs text-gray-500">
                 PTS
               </span>
             </span>
           </div>
         </div>
         <!-- ターン／勝敗インジケーター & タイマー -->
-        <div class="flex flex-col items-center px-4 gap-1.5 min-w-[170px]">
+        <div
+          class="col-span-2 order-first md:order-none flex flex-col items-center px-2 md:px-4 gap-1.5 md:min-w-[170px]"
+        >
           <div
-            class="px-4 py-1.5 rounded-full border text-xs font-mono-crt font-bold tracking-wider uppercase transition-all duration-300"
+            class="px-3 sm:px-4 py-1 sm:py-1.5 rounded-full border text-[11px] sm:text-xs font-mono-crt font-bold tracking-wider uppercase transition-all duration-300"
             :class="statusBadgeClass"
           >
             {{ statusBadgeText }}
@@ -419,7 +429,7 @@ const getNeighborColorClass = (count: number) => {
           <!-- タイマー進捗バー -->
           <div
             v-if="gameState.status === 'playing'"
-            class="w-36 h-1.5 bg-[#0D1117] border border-[#30363D] rounded-full overflow-hidden"
+            class="w-full max-w-[160px] md:w-36 h-1.5 bg-[#0D1117] border border-[#30363D] rounded-full overflow-hidden"
             data-testid="turn-timer-bar"
           >
             <div
@@ -433,27 +443,29 @@ const getNeighborColorClass = (count: number) => {
           </span>
         </div>
         <!-- 相手の情報 (Player 2) -->
-        <div class="flex flex-col items-end min-w-[140px]">
-          <div class="flex items-center gap-2 mb-1">
-            <span class="text-sm font-bold font-mono-crt text-[#F1C40F] truncate max-w-[120px]">
+        <div class="flex flex-col items-end min-w-0 md:min-w-[140px]">
+          <div class="flex items-center gap-1.5 sm:gap-2 mb-1 max-w-full">
+            <span
+              class="text-xs sm:text-sm font-bold font-mono-crt text-[#F1C40F] truncate max-w-[100px] sm:max-w-[120px]"
+            >
               {{ player2.name }}
             </span>
-            <span class="text-xs uppercase font-mono-crt text-gray-400">
+            <span class="text-[11px] sm:text-xs uppercase font-mono-crt text-gray-400 shrink-0">
               :RIVAL
             </span>
           </div>
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2 sm:gap-3">
             <span
-              class="text-lg font-bold font-mono-crt text-[#F0F6FC] inline-block"
+              class="text-base sm:text-lg font-bold font-mono-crt text-[#F0F6FC] inline-block"
               :class="{ 'score-pop': p2ScorePop }"
             >
               {{ player2.score }}
-              <span class="text-xs text-gray-500">
+              <span class="text-[10px] sm:text-xs text-gray-500">
                 PTS
               </span>
             </span>
-            <div class="flex items-center gap-1 text-[#E74C3C]">
-              <span v-for="i in 3" :key="'p2-life-' + i" class="text-sm">
+            <div class="flex items-center gap-0.5 sm:gap-1 text-[#E74C3C]">
+              <span v-for="i in 3" :key="'p2-life-' + i" class="text-xs sm:text-sm">
                 {{ i <= player2.lives ? "❤️" : "🖤" }}
               </span>
             </div>
@@ -463,19 +475,19 @@ const getNeighborColorClass = (count: number) => {
     </header>
     <!-- 15x15 盤面グリッド -->
     <main
-      class="bg-[#161B22] border-2 p-3 rounded-lg shadow-2xl cell-inset select-none"
+      class="w-full max-w-[540px] md:w-auto md:max-w-none bg-[#161B22] border-2 p-1.5 sm:p-3 rounded-lg shadow-2xl cell-inset select-none"
       data-testid="board-frame"
       :class="boardFrameClass"
     >
       <div
-        class="grid gap-[2px] bg-[#0D1117] p-1 border border-[#30363D]/50 rounded"
+        class="w-full grid gap-[1px] sm:gap-[2px] bg-[#0D1117] p-0.5 sm:p-1 border border-[#30363D]/50 rounded"
         :style="{ gridTemplateColumns: `repeat(${boardCols}, minmax(0, 1fr))` }"
       >
         <button
           v-for="cell in flatCells"
           :key="'cell-' + cell.row + '-' + cell.col"
           type="button"
-          class="w-7 h-7 md:w-8 md:h-8 flex items-center justify-center font-mono-crt text-xs md:text-sm font-bold transition-all duration-100 rounded-[2px]"
+          class="aspect-square w-full min-w-0 md:w-8 md:h-8 flex items-center justify-center font-mono-crt text-[10px] sm:text-xs md:text-sm font-bold transition-all duration-100 rounded-[2px] touch-manipulation"
           :class="getCellClasses(cell)"
           :data-testid="'cell-' + cell.row + '-' + cell.col"
           :disabled="cell.isOpen || gameState.status !== 'playing'"
@@ -484,7 +496,10 @@ const getNeighborColorClass = (count: number) => {
         >
           <!-- 開封済み: 地雷または数字 -->
           <template v-if="cell.isOpen">
-            <span v-if="cell.isBomb" class="text-[#E74C3C] text-sm md:text-base animate-pulse">
+            <span
+              v-if="cell.isBomb"
+              class="text-[#E74C3C] text-[10px] sm:text-sm md:text-base leading-none animate-pulse"
+            >
               💥
             </span>
             <span
@@ -496,18 +511,48 @@ const getNeighborColorClass = (count: number) => {
           </template>
           <!-- 未開封: フラグ -->
           <template v-else-if="cell.isFlagged">
-            <span class="text-[#F1C40F] text-xs">
+            <span class="text-[#F1C40F] text-[9px] sm:text-xs leading-none">
               🚩
             </span>
           </template>
         </button>
       </div>
     </main>
-    <!-- 下部 操作ガイド & サウンドトグル -->
+    <!-- タップ操作モード切替 (スマホ／タッチ操作用) & 操作ガイド & サウンドトグル -->
     <footer
-      class="mt-3 w-full text-[11px] font-mono-crt text-gray-500 tracking-wider flex items-center justify-between gap-4"
+      class="mt-3 w-full text-[11px] font-mono-crt text-gray-500 tracking-wider flex flex-wrap items-center justify-between gap-2 sm:gap-4"
     >
-      <div class="flex items-center gap-6">
+      <!-- タップ操作モード切替 -->
+      <div
+        class="inline-flex items-center rounded-md border border-[#30363D] bg-[#161B22] p-0.5 gap-1"
+        data-testid="touch-action-bar"
+      >
+        <button
+          type="button"
+          class="px-3 py-1.5 min-h-[36px] rounded text-xs font-mono-crt font-bold transition touch-manipulation"
+          :class="tapActionMode === 'open'
+            ? 'bg-[#58A6FF]/20 text-[#58A6FF] border border-[#58A6FF]/60'
+            : 'text-gray-400 hover:text-gray-200 border border-transparent'"
+          :aria-pressed="tapActionMode === 'open'"
+          data-testid="action-mode-open-btn"
+          @click="tapActionMode = 'open'"
+        >
+          OPEN
+        </button>
+        <button
+          type="button"
+          class="px-3 py-1.5 min-h-[36px] rounded text-xs font-mono-crt font-bold transition touch-manipulation"
+          :class="tapActionMode === 'flag'
+            ? 'bg-[#F1C40F]/20 text-[#F1C40F] border border-[#F1C40F]/60'
+            : 'text-gray-400 hover:text-gray-200 border border-transparent'"
+          :aria-pressed="tapActionMode === 'flag'"
+          data-testid="action-mode-flag-btn"
+          @click="tapActionMode = 'flag'"
+        >
+          🚩 FLAG
+        </button>
+      </div>
+      <div class="hidden md:flex items-center gap-6">
         <span>
           [L-CLICK]: OPEN MINE CELL
         </span>
@@ -517,7 +562,7 @@ const getNeighborColorClass = (count: number) => {
       </div>
       <button
         type="button"
-        class="flex items-center gap-1.5 px-2.5 py-1 bg-[#161B22] hover:bg-[#30363D] border border-[#30363D] rounded text-xs font-mono-crt transition"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] bg-[#161B22] hover:bg-[#30363D] border border-[#30363D] rounded text-xs font-mono-crt transition touch-manipulation"
         :class="isMuted ? 'text-gray-500' : 'text-[#58A6FF]'"
         :aria-pressed="isMuted"
         data-testid="sound-toggle-btn"
