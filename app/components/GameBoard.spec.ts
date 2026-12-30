@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mount } from "@vue/test-utils";
 import GameBoard from "./GameBoard.vue";
-import type { PublicGameState } from "../../shared/game";
+import { BOARD_SIZE, type PublicGameState } from "../../shared/game";
 import { resetSoundStateForTest } from "../composables/useSound";
 
 describe("GameBoard Component", () => {
   const createMockGameState = (): PublicGameState => ({
-    board: Array.from({ length: 16 }, (_, r) =>
-      Array.from({ length: 16 }, (_, c) => ({
+    board: Array.from({ length: BOARD_SIZE }, (_, r) =>
+      Array.from({ length: BOARD_SIZE }, (_, c) => ({
         row: r,
         col: c,
         isOpen: false,
@@ -26,14 +26,14 @@ describe("GameBoard Component", () => {
     turnDurationMs: 10000,
   });
 
-  it("should render 16x16 (256) cells", () => {
+  it("should render 15x15 (225) cells", () => {
     const gameState = createMockGameState();
     const wrapper = mount(GameBoard, {
       props: { gameState },
     });
 
     const cells = wrapper.findAll('[data-testid^="cell-"]');
-    expect(cells.length).toBe(256);
+    expect(cells.length).toBe(BOARD_SIZE * BOARD_SIZE);
   });
 
   it("should emit open event on cell left-click", async () => {

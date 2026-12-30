@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
-import type { PublicGameState, PublicCell } from "../shared/game";
+import { BOARD_SIZE, type PublicGameState, type PublicCell } from "../shared/game";
 
 function createMockBoard(): PublicCell[][] {
-  return Array.from({ length: 16 }, (_, r) =>
-    Array.from({ length: 16 }, (_, c) => ({
+  return Array.from({ length: BOARD_SIZE }, (_, r) =>
+    Array.from({ length: BOARD_SIZE }, (_, c) => ({
       row: r,
       col: c,
       isOpen: false,
@@ -137,11 +137,12 @@ test.describe("Tactical Gameplay & Board Interaction", () => {
     // 自分のターンでは盤面枠が緑になること
     await expect(page.getByTestId("board-frame")).toHaveClass(/board-frame-my-turn/);
 
-    // 2. 16x16 盤面のセルが存在することを確認
+    // 2. 15x15 盤面のセルが存在することを確認
     const cell00 = page.getByTestId("cell-0-0");
-    const cell1515 = page.getByTestId("cell-15-15");
+    const cell1414 = page.getByTestId("cell-14-14");
     await expect(cell00).toBeVisible();
-    await expect(cell1515).toBeVisible();
+    await expect(cell1414).toBeVisible();
+    await expect(page.getByTestId("cell-15-15")).toHaveCount(0);
 
     // 3. フラッグ操作 (右クリック) の確認
     await cell00.click({ button: "right" });

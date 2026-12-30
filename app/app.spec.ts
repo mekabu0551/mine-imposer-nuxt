@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import App from "./app.vue";
+import { BOARD_SIZE } from "../shared/game";
 
 describe("App.vue integration", () => {
   it("renders HomeScreen by default", () => {
@@ -161,8 +162,8 @@ describe("App.vue integration", () => {
       data: JSON.stringify({
         type: "state",
         state: {
-          board: Array.from({ length: 16 }, (_, r) =>
-            Array.from({ length: 16 }, (_, c) => ({
+          board: Array.from({ length: BOARD_SIZE }, (_, r) =>
+            Array.from({ length: BOARD_SIZE }, (_, c) => ({
               row: r,
               col: c,
               isOpen: false,

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { PublicGameState } from "../../shared/game";
+import { BOARD_SIZE, type PublicGameState } from "../../shared/game";
 
 const props = withDefaults(
   defineProps<{
@@ -116,7 +116,7 @@ const ratingDiffColor = computed(() => {
           MISSION REPORT // SUMMARY
         </span>
         <span class="text-gray-500">
-          SECTOR 16x16
+          SECTOR {{ BOARD_SIZE }}x{{ BOARD_SIZE }}
         </span>
       </div>
       <!-- Main Result Banner -->

@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { Volume2 as Volume2Icon, VolumeX as VolumeXIcon } from "@lucide/vue";
 import {
+  BOARD_SIZE,
   TURN_DURATION_MS,
   TURN_BANNER_DURATION_MS,
   type PublicGameState,
@@ -248,6 +249,10 @@ const flatCells = computed(() => {
   return gameState.board.flat();
 });
 
+const boardCols = computed(() => {
+  return gameState.board[0]?.length || BOARD_SIZE;
+});
+
 const handleCellClick = (row: number, col: number) => {
   playOpen();
   emit("open", { row, col });
@@ -456,13 +461,16 @@ const getNeighborColorClass = (count: number) => {
         </div>
       </div>
     </header>
-    <!-- 16x16 盤面グリッド -->
+    <!-- 15x15 盤面グリッド -->
     <main
       class="bg-[#161B22] border-2 p-3 rounded-lg shadow-2xl cell-inset select-none"
       data-testid="board-frame"
       :class="boardFrameClass"
     >
-      <div class="grid grid-cols-16 gap-[2px] bg-[#0D1117] p-1 border border-[#30363D]/50 rounded">
+      <div
+        class="grid gap-[2px] bg-[#0D1117] p-1 border border-[#30363D]/50 rounded"
+        :style="{ gridTemplateColumns: `repeat(${boardCols}, minmax(0, 1fr))` }"
+      >
         <button
           v-for="cell in flatCells"
           :key="'cell-' + cell.row + '-' + cell.col"
@@ -525,9 +533,3 @@ const getNeighborColorClass = (count: number) => {
     </footer>
   </div>
 </template>
-
-<style scoped>
-.grid-cols-16 {
-  grid-template-columns: repeat(16, minmax(0, 1fr));
-}
-</style>

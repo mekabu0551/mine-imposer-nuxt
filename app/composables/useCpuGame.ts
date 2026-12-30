@@ -1,5 +1,10 @@
 import { ref, getCurrentScope, onScopeDispose } from "vue";
-import { Game, type PublicGameState, type ActionLogItem } from "../../shared/game";
+import {
+  DEFAULT_BOMB_COUNT,
+  Game,
+  type PublicGameState,
+  type ActionLogItem,
+} from "../../shared/game";
 import {
   chooseCpuMove,
   getCpuThinkDelayMs,
@@ -115,7 +120,7 @@ export function useCpuGame(
   const connect = () => {
     clearTimers();
     const cpuProfile = CPU_PROFILES[difficulty];
-    game = new Game(player.id, player.name, CPU_PLAYER_ID, cpuProfile.name, 40);
+    game = new Game(player.id, player.name, CPU_PLAYER_ID, cpuProfile.name, DEFAULT_BOMB_COUNT);
     isConnected.value = true;
     error.value = null;
     syncState();

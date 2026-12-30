@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
-import type { PublicCell } from "./game";
+import { BOARD_SIZE, type PublicCell } from "./game";
 import { chooseCpuMove, getCpuThinkDelayMs, CPU_PROFILES } from "./cpuPlayer";
 
 function createEmptyPublicBoard(): PublicCell[][] {
-  return Array.from({ length: 16 }, (_, r) =>
-    Array.from({ length: 16 }, (_, c) => ({
+  return Array.from({ length: BOARD_SIZE }, (_, r) =>
+    Array.from({ length: BOARD_SIZE }, (_, c) => ({
       row: r,
       col: c,
       isOpen: false,
@@ -80,7 +80,7 @@ describe("cpuPlayer AI logic", () => {
   });
 
   it("normal mode avoids known bombs even when no guaranteed safe cell exists", () => {
-    // Open everything except (0,1) [certain bomb] and (15,15) [unknown]
+    // Open everything except (0,1) [certain bomb] and (14,14) [unknown]
     const board: PublicCell[][] = createEmptyPublicBoard().map((row) =>
       row.map((cell) => ({ ...cell, isOpen: true, isBomb: false, neighborBombs: 0 })),
     );
@@ -93,10 +93,15 @@ describe("cpuPlayer AI logic", () => {
       isFlagged: false,
     };
     board[0][1] = { row: 0, col: 1, isOpen: false, isFlagged: false };
-    board[15][15] = { row: 15, col: 15, isOpen: false, isFlagged: false };
+    board[BOARD_SIZE - 1][BOARD_SIZE - 1] = {
+      row: BOARD_SIZE - 1,
+      col: BOARD_SIZE - 1,
+      isOpen: false,
+      isFlagged: false,
+    };
 
     const move = chooseCpuMove(board, "normal", () => 0);
-    expect(move).toEqual({ row: 15, col: 15 });
+    expect(move).toEqual({ row: BOARD_SIZE - 1, col: BOARD_SIZE - 1 });
   });
 
   it("hard mode prefers cells with lower estimated bomb probability when guessing", () => {
